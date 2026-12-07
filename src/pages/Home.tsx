@@ -7,7 +7,7 @@ export default function Home() {
       <Hero className="relative h-[80vh] flex items-center justify-center before:absolute before:inset-0 before:bg-black/40 before:content-['']">
         <div className="relative z-10 text-center px-4">
           <h1 className="text-4xl md:text-7xl font-heading font-bold mb-6">
-            Next-Generationn Property Mangement Software
+            Next-Generation Property Mangement Software!!!
           </h1>
           <Link to="/contact" className="btn text-lg">
             Request a Demo
