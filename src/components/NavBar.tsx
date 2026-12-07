@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
+
+const featureOptions = [
+  { label: 'Build New', to: '/features#build-new' },
+  { label: 'Modify', to: '/features#modify' },
+]
 
 export default function NavBar() {
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(false)
+  const [featuresOpen, setFeaturesOpen] = useState(false)
+  const reduceMotion = useReducedMotion()
 
   useEffect(() => {
     if (dark) {
@@ -24,15 +31,22 @@ export default function NavBar() {
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `block px-3 py-2 rounded hover:bg-primary/10 ${isActive ? 'text-primary' : 'text-gray-700 dark:text-gray-200'}`
 
+  const closeAll = () => {
+    setOpen(false)
+    setFeaturesOpen(false)
+  }
+
   return (
     <header className="bg-white dark:bg-gray-900 shadow">
       <div className="max-w-7xl mx-auto flex items-center justify-between p-4">
-        <NavLink
-          to="/"
-          className="font-heading text-xl"
-          onClick={() => setOpen(false)}
-        >
-          NovaFrame
+        <NavLink to="/" className="font-heading text-xl" onClick={closeAll}>
+          <motion.span
+            className="inline-block"
+            animate={reduceMotion ? undefined : { opacity: [1, 0.35, 1] }}
+            transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            NovaFrameRealty
+          </motion.span>
         </NavLink>
         <motion.button
           className="md:hidden text-gray-700 dark:text-gray-200"
@@ -75,9 +89,50 @@ export default function NavBar() {
           <NavLink to="/" className={linkClass} end>
             Home
           </NavLink>
-          <NavLink to="/features" className={linkClass}>
-            Features
-          </NavLink>
+          <div
+            className="relative"
+            onMouseEnter={() => setFeaturesOpen(true)}
+            onMouseLeave={() => setFeaturesOpen(false)}
+          >
+            <button
+              type="button"
+              onClick={() => setFeaturesOpen(!featuresOpen)}
+              className="flex items-center gap-1 px-3 py-2 rounded hover:bg-primary/10 text-gray-700 dark:text-gray-200"
+              aria-haspopup="true"
+              aria-expanded={featuresOpen}
+            >
+              Features
+              <svg
+                className={`w-4 h-4 transition-transform ${featuresOpen ? 'rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M19 9l-7 7-7-7"
+                />
+              </svg>
+            </button>
+            {featuresOpen && (
+              <div className="absolute left-0 top-full z-50 pt-2">
+                <div className="w-44 rounded bg-white dark:bg-gray-800 shadow-lg border border-gray-200 dark:border-gray-700 py-1">
+                  {featureOptions.map((item) => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      onClick={closeAll}
+                      className="block px-4 py-2 text-gray-700 dark:text-gray-200 hover:bg-primary/10"
+                    >
+                      {item.label}
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           <NavLink to="/contact" className={linkClass}>
             Contact Us
           </NavLink>
@@ -104,26 +159,23 @@ export default function NavBar() {
       </div>
       {open && (
         <nav className="md:hidden bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700">
-          <NavLink
-            to="/"
-            className={linkClass}
-            end
-            onClick={() => setOpen(false)}
-          >
+          <NavLink to="/" className={linkClass} end onClick={closeAll}>
             Home
           </NavLink>
-          <NavLink
-            to="/features"
-            className={linkClass}
-            onClick={() => setOpen(false)}
-          >
+          <NavLink to="/features" className={linkClass} onClick={closeAll}>
             Features
           </NavLink>
-          <NavLink
-            to="/contact"
-            className={linkClass}
-            onClick={() => setOpen(false)}
-          >
+          {featureOptions.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              onClick={closeAll}
+              className="block pl-8 pr-3 py-2 rounded hover:bg-primary/10 text-gray-600 dark:text-gray-300"
+            >
+              {item.label}
+            </NavLink>
+          ))}
+          <NavLink to="/contact" className={linkClass} onClick={closeAll}>
             Contact Us
           </NavLink>
           <button
