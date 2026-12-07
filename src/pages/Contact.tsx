@@ -4,26 +4,39 @@ interface FormState {
   name: string
   company: string
   email: string
+  phone: string
   time: string
+  message: string
 }
 
+const emptyForm: FormState = {
+  name: '',
+  company: '',
+  email: '',
+  phone: '',
+  time: '',
+  message: '',
+}
+
+const encode = (data: Record<string, string>) =>
+  Object.keys(data)
+    .map((key) => encodeURIComponent(key) + '=' + encodeURIComponent(data[key]))
+    .join('&')
+
 export default function Contact() {
-  const [form, setForm] = useState<FormState>({
-    name: '',
-    company: '',
-    email: '',
-    time: '',
-  })
+  const [form, setForm] = useState<FormState>(emptyForm)
   const [submitted, setSubmitted] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [sendError, setSendError] = useState('')
   const [errors, setErrors] = useState<Partial<FormState>>({})
 
   const validate = (): boolean => {
     const newErrors: Partial<FormState> = {}
-    if (!form.name.trim()) newErrors.name = 'Name is required'
-    if (!form.company.trim()) newErrors.company = 'Company is required'
-    if (!/^[^@\s]+@[^@\s]+$/.test(form.email))
-      newErrors.email = 'Valid email is required'
-    if (!form.time.trim()) newErrors.time = 'Preferred time is required'
+    if (!form.name.trim()) newErrors.name = 'Please enter your name'
+    if (!form.company.trim()) newErrors.company = 'Please enter your company'
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email))
+      newErrors.email = 'Please enter a valid email'
+    if (!form.time.trim()) newErrors.time = 'Please pick a preferred time'
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -34,10 +47,26 @@ export default function Contact() {
     setForm({ ...form, [e.target.name]: e.target.value })
   }
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (validate()) {
+    if (!validate()) return
+    setSending(true)
+    setSendError('')
+    try {
+      const res = await fetch('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: encode({ 'form-name': 'contact', ...form }),
+      })
+      if (!res.ok) throw new Error(String(res.status))
       setSubmitted(true)
+      setForm(emptyForm)
+    } catch {
+      setSendError(
+        'Sorry, your message could not be sent. Please email us at support@novaframerealty.com.',
+      )
+    } finally {
+      setSending(false)
     }
   }
 
@@ -58,9 +87,13 @@ export default function Contact() {
           Reach out for a personalized demo or any questions.
         </p>
         <address className="not-italic mb-4">
-          123 Realty Avenue
+          14121 Mensano Dr
           <br />
-          Hometown, USA
+          Frisco, TX 75035
+          <br />
+          <a href="tel:+14698783937" className="text-primary hover:underline">
+            (469) 878-3937
+          </a>
           <br />
           <a
             href="mailto:support@novaframerealty.com"
@@ -82,13 +115,25 @@ export default function Contact() {
           </a>
         </div>
       </div>
-      <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+      <form
+        className="space-y-4"
+        name="contact"
+        method="POST"
+        data-netlify="true"
+        onSubmit={handleSubmit}
+        noValidate
+      >
+        <input type="hidden" name="form-name" value="contact" />
         <div>
+          <label className="block text-sm mb-1" htmlFor="name">
+            Full name
+          </label>
           <input
             className="input"
+            id="name"
             type="text"
             name="name"
-            placeholder="Name"
+            autoComplete="name"
             value={form.name}
             onChange={handleChange}
           />
@@ -97,11 +142,15 @@ export default function Contact() {
           )}
         </div>
         <div>
+          <label className="block text-sm mb-1" htmlFor="company">
+            Company
+          </label>
           <input
             className="input"
+            id="company"
             type="text"
             name="company"
-            placeholder="Company"
+            autoComplete="organization"
             value={form.company}
             onChange={handleChange}
           />
@@ -110,11 +159,15 @@ export default function Contact() {
           )}
         </div>
         <div>
+          <label className="block text-sm mb-1" htmlFor="email">
+            Email
+          </label>
           <input
             className="input"
+            id="email"
             type="email"
             name="email"
-            placeholder="Email"
+            autoComplete="email"
             value={form.email}
             onChange={handleChange}
           />
@@ -123,11 +176,28 @@ export default function Contact() {
           )}
         </div>
         <div>
+          <label className="block text-sm mb-1" htmlFor="phone">
+            Phone (optional)
+          </label>
           <input
             className="input"
-            type="text"
+            id="phone"
+            type="tel"
+            name="phone"
+            autoComplete="tel"
+            value={form.phone}
+            onChange={handleChange}
+          />
+        </div>
+        <div>
+          <label className="block text-sm mb-1" htmlFor="time">
+            Preferred demo date and time
+          </label>
+          <input
+            className="input"
+            id="time"
+            type="datetime-local"
             name="time"
-            placeholder="Preferred Demo Time"
             value={form.time}
             onChange={handleChange}
           />
@@ -135,8 +205,22 @@ export default function Contact() {
             <p className="text-red-500 text-sm mt-1">{errors.time}</p>
           )}
         </div>
-        <button type="submit" className="btn">
-          Send Message
+        <div>
+          <label className="block text-sm mb-1" htmlFor="message">
+            Message (optional)
+          </label>
+          <textarea
+            className="input"
+            id="message"
+            name="message"
+            rows={4}
+            value={form.message}
+            onChange={handleChange}
+          />
+        </div>
+        {sendError && <p className="text-red-500 text-sm">{sendError}</p>}
+        <button type="submit" className="btn" disabled={sending}>
+          {sending ? 'Sending…' : 'Send Message'}
         </button>
       </form>
     </div>
