@@ -106,48 +106,72 @@ export default function Home() {
             Our work
           </h2>
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-center">
-            <figure className="lg:col-span-3">
-              <img
-                src="/work-atb-community.webp"
-                alt="ATB Community Management decision inbox, where an AI assistant lines up owner registrations for a manager to approve"
-                width={1277}
-                height={1228}
-                loading="lazy"
-                className="w-full h-auto rounded-xl shadow-lg border border-gray-200 dark:border-gray-700"
-              />
-              <figcaption className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                Resident names are hidden in this picture.
-              </figcaption>
-            </figure>
+            <div className="lg:col-span-3 space-y-6">
+              <figure>
+                <img
+                  src="/work-atb-site.webp"
+                  alt="ATB Community Management public website home page, with buttons to start a request, ask the ATB Assistant or view services"
+                  width={1425}
+                  height={705}
+                  loading="lazy"
+                  className="w-full h-auto rounded-xl shadow-lg border border-gray-200 dark:border-gray-700"
+                />
+                <figcaption className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                  The public site residents and boards use.
+                </figcaption>
+              </figure>
+              <figure>
+                <img
+                  src="/work-atb-community.webp"
+                  alt="ATB Community Management decision inbox, where an AI assistant lines up owner registrations for a manager to approve"
+                  width={1277}
+                  height={1228}
+                  loading="lazy"
+                  className="w-full h-auto rounded-xl shadow-lg border border-gray-200 dark:border-gray-700"
+                />
+                <figcaption className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                  The manager&apos;s decision inbox. Resident names are hidden
+                  in this picture.
+                </figcaption>
+              </figure>
+            </div>
             <div className="lg:col-span-2">
               <p className="text-sm uppercase tracking-wide text-primary mb-2">
-                Web app for a community association manager
+                Website and web app for an HOA management company
               </p>
               <h3 className="text-xl md:text-2xl font-heading mb-4">
                 ATB Community Management
               </h3>
               <p className="text-gray-600 dark:text-gray-300 mb-4">
-                One place to run a community: properties and units, owners and
-                tenants, parking, service requests, registrations and resale
-                certificates.
+                A public website for residents and boards, plus the back office
+                the management team runs every day.
               </p>
               <ul className="list-disc pl-5 space-y-2 text-gray-600 dark:text-gray-300 mb-6">
                 <li>
-                  A built-in AI assistant prepares routine work and ranks what
-                  needs the manager most.
+                  Residents submit maintenance requests, register owners,
+                  tenants and cars, and track a request with no login.
                 </li>
                 <li>
-                  Nothing runs until the manager approves, and every step can be
-                  undone.
+                  The ATB Assistant answers resident questions on the site.
                 </li>
                 <li>
-                  Owners get their portal account and welcome email
-                  automatically once approved.
+                  Behind the scenes, AI prepares routine work and the manager
+                  approves it. Every step can be undone.
                 </li>
               </ul>
-              <Link to="/contact" className="btn">
-                Talk about your project
-              </Link>
+              <div className="flex flex-wrap gap-4 items-center">
+                <a
+                  href="https://atbmc.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn"
+                >
+                  Visit atbmc.com
+                </a>
+                <Link to="/contact" className="text-primary hover:underline">
+                  Talk about your project
+                </Link>
+              </div>
             </div>
           </div>
         </div>
