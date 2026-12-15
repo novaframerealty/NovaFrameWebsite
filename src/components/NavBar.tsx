@@ -3,8 +3,8 @@ import { NavLink } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 
 const featureOptions = [
-  { label: 'Build New', to: '/features#build-new' },
-  { label: 'Modify', to: '/features#modify' },
+  { label: 'Build a new site', to: '/services#build-new' },
+  { label: 'Improve your site', to: '/services#modify' },
 ]
 
 export default function NavBar() {
@@ -14,18 +14,20 @@ export default function NavBar() {
   const reduceMotion = useReducedMotion()
 
   useEffect(() => {
-    if (dark) {
-      document.documentElement.classList.add('dark')
-      localStorage.setItem('theme', 'dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-      localStorage.setItem('theme', 'light')
+    document.documentElement.classList.toggle('dark', dark)
+    try {
+      localStorage.setItem('theme', dark ? 'dark' : 'light')
+    } catch {
+      // Storage can be unavailable (private mode or embedded previews)
     }
   }, [dark])
 
   useEffect(() => {
-    const stored = localStorage.getItem('theme')
-    if (stored === 'dark') setDark(true)
+    try {
+      if (localStorage.getItem('theme') === 'dark') setDark(true)
+    } catch {
+      // Storage can be unavailable (private mode or embedded previews)
+    }
   }, [])
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -45,7 +47,7 @@ export default function NavBar() {
             animate={reduceMotion ? undefined : { opacity: [1, 0.35, 1] }}
             transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
           >
-            NovaFrameRealty
+            NovaFrame Realty
           </motion.span>
         </NavLink>
         <motion.button
@@ -101,7 +103,7 @@ export default function NavBar() {
               aria-haspopup="true"
               aria-expanded={featuresOpen}
             >
-              Features
+              Services
               <svg
                 className={`w-4 h-4 transition-transform ${featuresOpen ? 'rotate-180' : ''}`}
                 fill="none"
@@ -118,7 +120,7 @@ export default function NavBar() {
             </button>
             {featuresOpen && (
               <div className="absolute left-0 top-full z-50 pt-2">
-                <div className="w-44 rounded bg-white dark:bg-gray-800 shadow-lg border border-gray-200 dark:border-gray-700 py-1">
+                <div className="w-52 rounded bg-white dark:bg-gray-800 shadow-lg border border-gray-200 dark:border-gray-700 py-1">
                   {featureOptions.map((item) => (
                     <NavLink
                       key={item.to}
@@ -133,6 +135,9 @@ export default function NavBar() {
               </div>
             )}
           </div>
+          <NavLink to="/software" className={linkClass}>
+            Software
+          </NavLink>
           <NavLink to="/contact" className={linkClass}>
             Contact Us
           </NavLink>
@@ -162,8 +167,8 @@ export default function NavBar() {
           <NavLink to="/" className={linkClass} end onClick={closeAll}>
             Home
           </NavLink>
-          <NavLink to="/features" className={linkClass} onClick={closeAll}>
-            Features
+          <NavLink to="/services" className={linkClass} onClick={closeAll}>
+            Services
           </NavLink>
           {featureOptions.map((item) => (
             <NavLink
@@ -175,6 +180,9 @@ export default function NavBar() {
               {item.label}
             </NavLink>
           ))}
+          <NavLink to="/software" className={linkClass} onClick={closeAll}>
+            Software
+          </NavLink>
           <NavLink to="/contact" className={linkClass} onClick={closeAll}>
             Contact Us
           </NavLink>

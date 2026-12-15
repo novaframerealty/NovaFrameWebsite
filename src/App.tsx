@@ -1,8 +1,10 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import Home from './pages/Home'
-import Features from './pages/Features'
+import Services from './pages/Services'
+import Software from './pages/Software'
 import Contact from './pages/Contact'
 import NavBar from './components/NavBar'
+import Footer from './components/Footer'
 
 export default function App() {
   return (
@@ -11,10 +13,16 @@ export default function App() {
       <main className="flex-grow">
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/services" element={<Services />} />
+          <Route path="/software" element={<Software />} />
           <Route path="/contact" element={<Contact />} />
-          <Route path="/features" element={<Features />} />
+          <Route
+            path="/features"
+            element={<Navigate to="/services" replace />}
+          />
         </Routes>
       </main>
+      <Footer />
     </div>
   )
 }

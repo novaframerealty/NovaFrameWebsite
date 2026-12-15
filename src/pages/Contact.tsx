@@ -1,11 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type ChangeEvent, type FormEvent } from 'react'
 
 interface FormState {
   name: string
   company: string
   email: string
   phone: string
-  time: string
+  projectType: string
+  budget: string
+  timeline: string
+  website: string
   message: string
 }
 
@@ -14,9 +17,37 @@ const emptyForm: FormState = {
   company: '',
   email: '',
   phone: '',
-  time: '',
+  projectType: '',
+  budget: '',
+  timeline: '',
+  website: '',
   message: '',
 }
+
+const projectTypes = [
+  'Starter site (1 page)',
+  'Small business site (up to 5 pages)',
+  'Real estate agent site',
+  'Refresh my current site',
+  'Care plan for an existing site',
+  'Property management software',
+  'Something else',
+]
+
+const budgets = [
+  'Under $1,000',
+  '$1,000 to $2,500',
+  '$2,500 to $5,000',
+  'Over $5,000',
+  'Not sure yet',
+]
+
+const timelines = [
+  'As soon as possible',
+  'Within a month',
+  'In 1 to 3 months',
+  'Just exploring',
+]
 
 const encode = (data: Record<string, string>) =>
   Object.keys(data)
@@ -33,16 +64,16 @@ export default function Contact() {
   const validate = (): boolean => {
     const newErrors: Partial<FormState> = {}
     if (!form.name.trim()) newErrors.name = 'Please enter your name'
-    if (!form.company.trim()) newErrors.company = 'Please enter your company'
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email))
       newErrors.email = 'Please enter a valid email'
-    if (!form.time.trim()) newErrors.time = 'Please pick a preferred time'
+    if (!form.projectType)
+      newErrors.projectType = 'Please choose a project type'
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
+    e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
   ) => {
     setForm({ ...form, [e.target.name]: e.target.value })
   }
@@ -74,7 +105,10 @@ export default function Contact() {
     return (
       <div className="p-8 text-center">
         <h1 className="text-2xl font-heading mb-2">Thank you!</h1>
-        <p>We will be in touch soon to schedule your demo.</p>
+        <p>
+          Your project details are in. I&apos;ll reply within one business day
+          to set up a free call.
+        </p>
       </div>
     )
   }
@@ -82,9 +116,10 @@ export default function Contact() {
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 grid gap-8 md:grid-cols-2">
       <div>
-        <h1 className="text-3xl font-heading mb-4">Contact Us</h1>
-        <p className="mb-2">
-          Reach out for a personalized demo or any questions.
+        <h1 className="text-3xl font-heading mb-4">Get a free quote</h1>
+        <p className="mb-4">
+          Tell me a little about your business and what you need. I&apos;ll
+          reply with ideas and a fixed quote, with no obligation.
         </p>
         <address className="not-italic mb-4">
           14121 Mensano Dr
@@ -102,18 +137,6 @@ export default function Contact() {
             support@novaframerealty.com
           </a>
         </address>
-        <div className="flex gap-4 text-primary">
-          <a href="#" aria-label="Twitter">
-            <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M8 19c11 0 17-9 17-17 0-.3 0-.5 0-.8A12.3 12.3 0 0028 0a12.1 12.1 0 01-3.6 1A6.3 6.3 0 0027.3-.5a12.3 12.3 0 01-4 1.5A6.1 6.1 0 0014 5a17.4 17.4 0 01-12.6-6.4A6 6 0 004 7.5a6.1 6.1 0 01-2.8-.8v.1a6.1 6.1 0 004.9 6 6.2 6.2 0 01-2.7.1 6.1 6.1 0 005.7 4.3A12.3 12.3 0 010 19.6a17.3 17.3 0 009.3 2.7" />
-            </svg>
-          </a>
-          <a href="#" aria-label="Facebook">
-            <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M22.675 0h-21.35C.597 0 0 .597 0 1.333v21.333C0 23.403.597 24 1.333 24h11.495v-9.294H9.691v-3.622h3.137V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.793.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116C23.403 24 24 23.403 24 22.667V1.333C24 .597 23.403 0 22.675 0z" />
-            </svg>
-          </a>
-        </div>
       </div>
       <form
         className="space-y-4"
@@ -143,7 +166,7 @@ export default function Contact() {
         </div>
         <div>
           <label className="block text-sm mb-1" htmlFor="company">
-            Company
+            Business name (optional)
           </label>
           <input
             className="input"
@@ -154,9 +177,6 @@ export default function Contact() {
             value={form.company}
             onChange={handleChange}
           />
-          {errors.company && (
-            <p className="text-red-500 text-sm mt-1">{errors.company}</p>
-          )}
         </div>
         <div>
           <label className="block text-sm mb-1" htmlFor="email">
@@ -190,24 +210,84 @@ export default function Contact() {
           />
         </div>
         <div>
-          <label className="block text-sm mb-1" htmlFor="time">
-            Preferred demo date and time
+          <label className="block text-sm mb-1" htmlFor="projectType">
+            What do you need?
+          </label>
+          <select
+            className="input"
+            id="projectType"
+            name="projectType"
+            value={form.projectType}
+            onChange={handleChange}
+          >
+            <option value="">Choose one</option>
+            {projectTypes.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+          {errors.projectType && (
+            <p className="text-red-500 text-sm mt-1">{errors.projectType}</p>
+          )}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-sm mb-1" htmlFor="budget">
+              Budget (optional)
+            </label>
+            <select
+              className="input"
+              id="budget"
+              name="budget"
+              value={form.budget}
+              onChange={handleChange}
+            >
+              <option value="">Choose one</option>
+              {budgets.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm mb-1" htmlFor="timeline">
+              Timeline (optional)
+            </label>
+            <select
+              className="input"
+              id="timeline"
+              name="timeline"
+              value={form.timeline}
+              onChange={handleChange}
+            >
+              <option value="">Choose one</option>
+              {timelines.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label className="block text-sm mb-1" htmlFor="website">
+            Current website, if any (optional)
           </label>
           <input
             className="input"
-            id="time"
-            type="datetime-local"
-            name="time"
-            value={form.time}
+            id="website"
+            type="url"
+            name="website"
+            placeholder="https://"
+            value={form.website}
             onChange={handleChange}
           />
-          {errors.time && (
-            <p className="text-red-500 text-sm mt-1">{errors.time}</p>
-          )}
         </div>
         <div>
           <label className="block text-sm mb-1" htmlFor="message">
-            Message (optional)
+            Anything else I should know? (optional)
           </label>
           <textarea
             className="input"
@@ -220,7 +300,7 @@ export default function Contact() {
         </div>
         {sendError && <p className="text-red-500 text-sm">{sendError}</p>}
         <button type="submit" className="btn" disabled={sending}>
-          {sending ? 'Sending…' : 'Send Message'}
+          {sending ? 'Sending…' : 'Send project details'}
         </button>
       </form>
     </div>
