@@ -100,7 +100,60 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="py-12 bg-gray-50 dark:bg-gray-900">
+      <section id="work" className="py-12 bg-gray-50 dark:bg-gray-900">
+        <div className="max-w-7xl mx-auto px-4">
+          <h2 className="text-2xl md:text-3xl font-heading mb-8 text-center">
+            Our work
+          </h2>
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-center">
+            <figure className="lg:col-span-3">
+              <img
+                src="/work-atb-community.webp"
+                alt="ATB Community Management decision inbox, where an AI assistant lines up owner registrations for a manager to approve"
+                width={1277}
+                height={1228}
+                loading="lazy"
+                className="w-full h-auto rounded-xl shadow-lg border border-gray-200 dark:border-gray-700"
+              />
+              <figcaption className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                Resident names are hidden in this picture.
+              </figcaption>
+            </figure>
+            <div className="lg:col-span-2">
+              <p className="text-sm uppercase tracking-wide text-primary mb-2">
+                Web app for a community association manager
+              </p>
+              <h3 className="text-xl md:text-2xl font-heading mb-4">
+                ATB Community Management
+              </h3>
+              <p className="text-gray-600 dark:text-gray-300 mb-4">
+                One place to run a community: properties and units, owners and
+                tenants, parking, service requests, registrations and resale
+                certificates.
+              </p>
+              <ul className="list-disc pl-5 space-y-2 text-gray-600 dark:text-gray-300 mb-6">
+                <li>
+                  A built-in AI assistant prepares routine work and ranks what
+                  needs the manager most.
+                </li>
+                <li>
+                  Nothing runs until the manager approves, and every step can be
+                  undone.
+                </li>
+                <li>
+                  Owners get their portal account and welcome email
+                  automatically once approved.
+                </li>
+              </ul>
+              <Link to="/contact" className="btn">
+                Talk about your project
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-12 bg-white dark:bg-gray-800">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <h2 className="text-2xl md:text-3xl font-heading mb-4">
             Fast, modern and yours
@@ -116,7 +169,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="py-10 bg-white dark:bg-gray-800">
+      <section className="py-10 bg-gray-50 dark:bg-gray-900">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <p className="text-gray-600 dark:text-gray-300">
             Managing rental properties? NovaFrame Realty is also building{' '}
