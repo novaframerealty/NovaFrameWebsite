@@ -14,18 +14,20 @@ export default function NavBar() {
   const reduceMotion = useReducedMotion()
 
   useEffect(() => {
-    if (dark) {
-      document.documentElement.classList.add('dark')
-      localStorage.setItem('theme', 'dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-      localStorage.setItem('theme', 'light')
+    document.documentElement.classList.toggle('dark', dark)
+    try {
+      localStorage.setItem('theme', dark ? 'dark' : 'light')
+    } catch {
+      // Storage can be unavailable (private mode or embedded previews)
     }
   }, [dark])
 
   useEffect(() => {
-    const stored = localStorage.getItem('theme')
-    if (stored === 'dark') setDark(true)
+    try {
+      if (localStorage.getItem('theme') === 'dark') setDark(true)
+    } catch {
+      // Storage can be unavailable (private mode or embedded previews)
+    }
   }, [])
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
