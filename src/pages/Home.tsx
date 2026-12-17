@@ -3,16 +3,16 @@ import Hero from '../components/Hero'
 
 const audiences = [
   {
-    title: 'Real estate agents',
+    title: 'Property management companies',
+    text: 'A public website plus the back office behind it: maintenance requests, owner and tenant registration, parking and request tracking, all in one place.',
+  },
+  {
+    title: 'HOAs and community boards',
+    text: 'One clear site where residents submit requests, register vehicles, find answers and reach your payment and resident portals.',
+  },
+  {
+    title: 'Real estate agents and brokerages',
     text: 'A personal site with your listings, neighborhood pages and a lead form that sends buyers and sellers straight to you.',
-  },
-  {
-    title: 'Home service businesses',
-    text: 'Contractors, cleaners, landscapers and roofers: a fast, mobile site that turns local Google searches into calls.',
-  },
-  {
-    title: 'Local shops and studios',
-    text: 'Restaurants, salons and fitness studios: hours, menus, booking and reviews in one clean place.',
   },
 ]
 
@@ -41,18 +41,23 @@ export default function Home() {
       <Hero className="relative min-h-[80vh] flex items-center justify-center before:absolute before:inset-0 before:bg-black/40 before:content-['']">
         <div className="relative z-10 text-center px-4 py-16 max-w-4xl">
           <h1 className="text-4xl md:text-6xl font-heading font-bold mb-6">
-            Websites that bring Frisco real estate agents and local businesses
-            more calls
+            Websites and apps for property managers, HOAs and real estate agents
           </h1>
           <p className="text-lg md:text-xl mb-8 text-white/90">
-            Nova Frame Realty designs and builds modern, mobile-friendly
-            websites, from a single page to a full site, with monthly care so
-            you never have to think about it.
+            Nova Frame Realty builds resident portals, request forms and agent
+            websites for Frisco and Dallas-Fort Worth, so residents and clients
+            get what they need without a phone call.
           </p>
           <div className="flex flex-wrap gap-4 justify-center">
             <Link to="/contact" className="btn text-lg">
               Get a free quote
             </Link>
+            <a
+              href="#work"
+              className="inline-block px-4 py-2 rounded border border-white text-white text-lg font-medium hover:bg-white/10 transition-colors"
+            >
+              See our work
+            </a>
             <Link
               to="/services"
               className="inline-block px-4 py-2 rounded border border-white text-white text-lg font-medium hover:bg-white/10 transition-colors"
@@ -66,7 +71,7 @@ export default function Home() {
       <section className="py-12 bg-gray-50 dark:bg-gray-900">
         <div className="max-w-7xl mx-auto px-4">
           <h2 className="text-2xl md:text-3xl font-heading mb-8 text-center">
-            Who I build for
+            Who we build for
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {audiences.map((item) => (
@@ -82,25 +87,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="py-12 bg-white dark:bg-gray-800">
-        <div className="max-w-7xl mx-auto px-4">
-          <h2 className="text-2xl md:text-3xl font-heading mb-8 text-center">
-            How it works
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            {steps.map((step) => (
-              <div key={step.title}>
-                <h3 className="text-lg font-heading mb-2 text-primary">
-                  {step.title}
-                </h3>
-                <p className="text-gray-600 dark:text-gray-300">{step.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="work" className="py-12 bg-gray-50 dark:bg-gray-900">
+      <section id="work" className="py-12 bg-white dark:bg-gray-800">
         <div className="max-w-7xl mx-auto px-4">
           <h2 className="text-2xl md:text-3xl font-heading mb-8 text-center">
             Our work
@@ -173,6 +160,24 @@ export default function Home() {
                 </Link>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-12 bg-gray-50 dark:bg-gray-900">
+        <div className="max-w-7xl mx-auto px-4">
+          <h2 className="text-2xl md:text-3xl font-heading mb-8 text-center">
+            How it works
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            {steps.map((step) => (
+              <div key={step.title}>
+                <h3 className="text-lg font-heading mb-2 text-primary">
+                  {step.title}
+                </h3>
+                <p className="text-gray-600 dark:text-gray-300">{step.text}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>

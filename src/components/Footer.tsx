@@ -12,7 +12,10 @@ export default function Footer() {
           <p className="font-heading text-base text-gray-900 dark:text-white mb-1">
             Nova Frame Realty
           </p>
-          <p>Websites for Frisco agents and local businesses.</p>
+          <p>
+            Websites and apps for property managers, HOAs and real estate
+            agents.
+          </p>
         </div>
         <div>
           <p className="font-heading text-base text-gray-900 dark:text-white mb-1">
