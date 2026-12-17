@@ -94,7 +94,7 @@ export default function Contact() {
       setForm(emptyForm)
     } catch {
       setSendError(
-        'Sorry, your message could not be sent. Please email us at support@novaframerealty.com.',
+        'Sorry, your message could not be sent. Please email us at contact@novaframerealty.com.',
       )
     } finally {
       setSending(false)
@@ -122,19 +122,15 @@ export default function Contact() {
           reply with ideas and a fixed quote, with no obligation.
         </p>
         <address className="not-italic mb-4">
-          14121 Mensano Dr
-          <br />
-          Frisco, TX 75035
-          <br />
           <a href="tel:+14698783937" className="text-primary hover:underline">
             (469) 878-3937
           </a>
           <br />
           <a
-            href="mailto:support@novaframerealty.com"
+            href="mailto:contact@novaframerealty.com"
             className="text-primary hover:underline"
           >
-            support@novaframerealty.com
+            contact@novaframerealty.com
           </a>
         </address>
       </div>

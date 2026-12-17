@@ -47,7 +47,7 @@ export default function NavBar() {
             animate={reduceMotion ? undefined : { opacity: [1, 0.35, 1] }}
             transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
           >
-            NovaFrame Realty
+            Nova Frame Realty
           </motion.span>
         </NavLink>
         <motion.button

@@ -45,7 +45,7 @@ export default function Home() {
             more calls
           </h1>
           <p className="text-lg md:text-xl mb-8 text-white/90">
-            NovaFrame Realty designs and builds modern, mobile-friendly
+            Nova Frame Realty designs and builds modern, mobile-friendly
             websites, from a single page to a full site, with monthly care so
             you never have to think about it.
           </p>
@@ -119,7 +119,7 @@ export default function Home() {
       <section className="py-10 bg-white dark:bg-gray-800">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <p className="text-gray-600 dark:text-gray-300">
-            Managing rental properties? NovaFrame Realty is also building{' '}
+            Managing rental properties? Nova Frame Realty is also building{' '}
             <Link to="/software" className="text-primary hover:underline">
               property management software
             </Link>
