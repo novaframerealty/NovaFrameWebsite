@@ -45,8 +45,8 @@ export default function Home() {
           </h1>
           <p className="text-lg md:text-xl mb-8 text-white/90">
             Nova Frame Realty builds resident portals, request forms and agent
-            websites for Frisco and Dallas-Fort Worth, so residents and clients
-            get what they need without a phone call.
+            websites, so residents and clients get what they need without a
+            phone call.
           </p>
           <div className="flex flex-wrap gap-4 justify-center">
             <Link to="/contact" className="btn text-lg">
