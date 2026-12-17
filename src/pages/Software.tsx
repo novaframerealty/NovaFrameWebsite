@@ -7,7 +7,7 @@ export default function Software() {
         Property management software
       </h1>
       <p className="mb-4 text-gray-600 dark:text-gray-300">
-        NovaFrame Realty is building software to help landlords and property
+        Nova Frame Realty is building software to help landlords and property
         managers run their day to day work in one place.
       </p>
       <ul className="list-disc list-inside space-y-1 mb-6">

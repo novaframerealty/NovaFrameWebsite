@@ -10,7 +10,7 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-4 py-8 grid gap-6 md:grid-cols-3 text-sm text-gray-600 dark:text-gray-300">
         <div>
           <p className="font-heading text-base text-gray-900 dark:text-white mb-1">
-            NovaFrame Realty
+            Nova Frame Realty
           </p>
           <p>Websites for Frisco agents and local businesses.</p>
         </div>
@@ -45,7 +45,7 @@ export default function Footer() {
       </div>
       <div className="border-t border-gray-200 dark:border-gray-700">
         <p className="max-w-7xl mx-auto px-4 py-4 text-xs text-gray-500 dark:text-gray-400">
-          &copy; {new Date().getFullYear()} NovaFrame Realty. All rights
+          &copy; {new Date().getFullYear()} Nova Frame Realty LLC. All rights
           reserved.
         </p>
       </div>
