@@ -138,6 +138,9 @@ export default function NavBar() {
           <NavLink to="/software" className={linkClass}>
             Software
           </NavLink>
+          <NavLink to="/about" className={linkClass}>
+            About
+          </NavLink>
           <NavLink to="/contact" className={linkClass}>
             Contact Us
           </NavLink>
@@ -182,6 +185,9 @@ export default function NavBar() {
           ))}
           <NavLink to="/software" className={linkClass} onClick={closeAll}>
             Software
+          </NavLink>
+          <NavLink to="/about" className={linkClass} onClick={closeAll}>
+            About
           </NavLink>
           <NavLink to="/contact" className={linkClass} onClick={closeAll}>
             Contact Us
