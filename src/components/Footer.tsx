@@ -49,7 +49,7 @@ export default function Footer() {
       <div className="border-t border-gray-200 dark:border-gray-700">
         <p className="max-w-7xl mx-auto px-4 py-4 text-xs text-gray-500 dark:text-gray-400">
           &copy; {new Date().getFullYear()} Nova Frame Realty LLC. All rights
-          reserved.
+          reserved. Web design and IT services. Not a real estate brokerage.
         </p>
       </div>
     </footer>
