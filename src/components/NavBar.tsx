@@ -9,22 +9,14 @@ const featureOptions = [
 
 export default function NavBar() {
   const [open, setOpen] = useState(false)
-  const [dark, setDark] = useState(false)
   const [featuresOpen, setFeaturesOpen] = useState(false)
   const reduceMotion = useReducedMotion()
 
+  // The dark mode switch was removed, so clear any dark setting a visitor saved earlier
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
+    document.documentElement.classList.remove('dark')
     try {
-      localStorage.setItem('theme', dark ? 'dark' : 'light')
-    } catch {
-      // Storage can be unavailable (private mode or embedded previews)
-    }
-  }, [dark])
-
-  useEffect(() => {
-    try {
-      if (localStorage.getItem('theme') === 'dark') setDark(true)
+      localStorage.removeItem('theme')
     } catch {
       // Storage can be unavailable (private mode or embedded previews)
     }
@@ -144,25 +136,6 @@ export default function NavBar() {
           <NavLink to="/contact" className={linkClass}>
             Contact Us
           </NavLink>
-          <button
-            onClick={() => setDark(!dark)}
-            className="ml-2 p-2 rounded hover:bg-primary/10 text-gray-700 dark:text-gray-200"
-            aria-label="Toggle dark mode"
-          >
-            {dark ? (
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M10 2a8 8 0 100 16 8 8 0 000-16zM8 10a2 2 0 114 0 2 2 0 01-4 0z" />
-              </svg>
-            ) : (
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                <path
-                  fillRule="evenodd"
-                  d="M10 2a8 8 0 017.446 10.032A6 6 0 0110 4a8 8 0 010-2z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            )}
-          </button>
         </nav>
       </div>
       {open && (
@@ -192,12 +165,6 @@ export default function NavBar() {
           <NavLink to="/contact" className={linkClass} onClick={closeAll}>
             Contact Us
           </NavLink>
-          <button
-            onClick={() => setDark(!dark)}
-            className="block px-3 py-2 rounded hover:bg-primary/10 text-left w-full text-gray-700 dark:text-gray-200"
-          >
-            {dark ? 'Light Mode' : 'Dark Mode'}
-          </button>
         </nav>
       )}
     </header>
