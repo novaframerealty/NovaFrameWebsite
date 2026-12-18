@@ -52,12 +52,6 @@ export default function Home() {
             <Link to="/contact" className="btn text-lg">
               Get a free quote
             </Link>
-            <a
-              href="#work"
-              className="inline-block px-4 py-2 rounded border border-white text-white text-lg font-medium hover:bg-white/10 transition-colors"
-            >
-              See our work
-            </a>
             <Link
               to="/services"
               className="inline-block px-4 py-2 rounded border border-white text-white text-lg font-medium hover:bg-white/10 transition-colors"
@@ -83,83 +77,6 @@ export default function Home() {
                 <p className="text-gray-600 dark:text-gray-300">{item.text}</p>
               </div>
             ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="work" className="py-12 bg-white dark:bg-gray-800">
-        <div className="max-w-7xl mx-auto px-4">
-          <h2 className="text-2xl md:text-3xl font-heading mb-8 text-center">
-            Our work
-          </h2>
-          <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-center">
-            <div className="lg:col-span-3 space-y-6">
-              <figure>
-                <img
-                  src="/work-atb-site.webp"
-                  alt="ATB Community Management public website home page, with buttons to start a request, ask the ATB Assistant or view services"
-                  width={1425}
-                  height={705}
-                  loading="lazy"
-                  className="w-full h-auto rounded-xl shadow-lg border border-gray-200 dark:border-gray-700"
-                />
-                <figcaption className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                  The public site residents and boards use.
-                </figcaption>
-              </figure>
-              <figure>
-                <img
-                  src="/work-atb-community.webp"
-                  alt="ATB Community Management decision inbox, where an AI assistant lines up owner registrations for a manager to approve"
-                  width={1277}
-                  height={1228}
-                  loading="lazy"
-                  className="w-full h-auto rounded-xl shadow-lg border border-gray-200 dark:border-gray-700"
-                />
-                <figcaption className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                  The manager&apos;s decision inbox. Resident names are hidden
-                  in this picture.
-                </figcaption>
-              </figure>
-            </div>
-            <div className="lg:col-span-2">
-              <p className="text-sm uppercase tracking-wide text-primary mb-2">
-                Website and web app for an HOA management company
-              </p>
-              <h3 className="text-xl md:text-2xl font-heading mb-4">
-                ATB Community Management
-              </h3>
-              <p className="text-gray-600 dark:text-gray-300 mb-4">
-                A public website for residents and boards, plus the back office
-                the management team runs every day.
-              </p>
-              <ul className="list-disc pl-5 space-y-2 text-gray-600 dark:text-gray-300 mb-6">
-                <li>
-                  Residents submit maintenance requests, register owners,
-                  tenants and cars, and track a request with no login.
-                </li>
-                <li>
-                  The ATB Assistant answers resident questions on the site.
-                </li>
-                <li>
-                  Behind the scenes, AI prepares routine work and the manager
-                  approves it. Every step can be undone.
-                </li>
-              </ul>
-              <div className="flex flex-wrap gap-4 items-center">
-                <a
-                  href="https://atbmc.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn"
-                >
-                  Visit atbmc.com
-                </a>
-                <Link to="/contact" className="text-primary hover:underline">
-                  Talk about your project
-                </Link>
-              </div>
-            </div>
           </div>
         </div>
       </section>
