@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>NovaBallot</title>
+<style>
+  :root {
+    --navy: #0b1a2e; --ink: #1d2733; --muted: #5b6577; --line: #e3e7ee; --bg: #f5f7fa; --card: #fff;
+    --brand: #0096b8; --brand-2: #00b4d8; --green: #1f9d55; --gold: #c9971c; --teal: #2b7bb9; --red: #c0392b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+  a { color: var(--brand); }
+  header.top { background: var(--navy); color: #fff; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 5; }
+  header.top .brand { font-weight: 700; letter-spacing: .2px; color: #fff; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+  header.top .brand span.dot { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, var(--brand-2), #7fdcf0); display: inline-block; }
+  header.top nav a { color: #cfe8f3; text-decoration: none; font-size: 14px; margin-left: 14px; }
+  .banner { background: #fff6dc; color: #6b5200; font-size: 13px; padding: 8px 18px; border-bottom: 1px solid #f0e2b0; }
+  main { max-width: 880px; margin: 0 auto; padding: 18px 16px 80px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 0 0 16px; }
+  h1 { font-size: 24px; margin: 4px 0 6px; color: var(--navy); }
+  h2 { font-size: 19px; margin: 0 0 10px; color: var(--navy); }
+  h3 { font-size: 16px; margin: 0 0 6px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
+  input[type=text], input[type=password], input[type=number], input[type=datetime-local], textarea, select {
+    width: 100%; padding: 12px; border: 1px solid #cdd4de; border-radius: 10px; font: inherit; background: #fff; color: var(--ink);
+  }
+  textarea { min-height: 110px; font-family: ui-monospace, Menlo, monospace; font-size: 14px; }
+  input.code { text-transform: uppercase; letter-spacing: 3px; font-size: 22px; text-align: center; font-family: ui-monospace, Menlo, monospace; }
+  button, .btn { appearance: none; border: 0; border-radius: 10px; padding: 12px 16px; font: inherit; font-weight: 600; cursor: pointer; background: var(--brand); color: #fff; text-decoration: none; display: inline-block; text-align: center; }
+  button.secondary, .btn.secondary { background: #eaf3f7; color: var(--navy); }
+  button.danger { background: #fbe9e7; color: var(--red); }
+  button.block { width: 100%; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .row > * { flex: 1 1 auto; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { background: #eef2f7; border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+  .chip.open { background: #e3f6ea; color: var(--green); }
+  .chip.closed { background: #f1e9fb; color: #6b3fa0; }
+  .chip.draft { background: #eef2f7; color: var(--muted); }
+  .opt { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 8px 0; cursor: pointer; background: #fff; }
+  .opt input { width: 22px; height: 22px; accent-color: var(--brand); flex: none; }
+  .opt.sel { border-color: var(--brand); background: #effafd; }
+  .q { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+  .q:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+  .err { background: #fdecea; color: var(--red); border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
+  .ok { background: #e7f6ee; color: #17663a; border-radius: 10px; padding: 12px; margin: 10px 0; }
+  .bar { height: 14px; background: #e9edf2; border-radius: 999px; overflow: hidden; position: relative; }
+  .bar > i { display: block; height: 100%; background: var(--brand); }
+  .bar > b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--navy); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+  .tile { border-radius: 8px; padding: 8px 2px; text-align: center; font-size: 13px; font-weight: 600; background: #e9edf2; color: #4a5568; position: relative; }
+  .tile small { display: block; font-size: 10px; font-weight: 700; opacity: .85; }
+  .tile.voted { background: #d6f2e1; color: #17663a; }
+  .tile.proxy { background: #f8ebc6; color: #7a5a00; }
+  .tile.proxyvote { background: #d9eaf7; color: #1d5a8a; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin: 8px 0 12px; }
+  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: #e9edf2; }
+  .legend .v::before { background: #d6f2e1; } .legend .p::before { background: #f8ebc6; } .legend .pv::before { background: #d9eaf7; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 10px 0; }
+  .stat { background: #f7f9fc; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .stat b { display: block; font-size: 22px; color: var(--navy); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 14px; }
+  .tabs button { background: #eaf3f7; color: var(--navy); white-space: nowrap; padding: 9px 14px; }
+  .tabs button.on { background: var(--navy); color: #fff; }
+  .resrow { margin: 10px 0; }
+  .resrow .top { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+  .mono { font-family: ui-monospace, Menlo, monospace; }
+  .receipt { font-family: ui-monospace, Menlo, monospace; font-size: 18px; letter-spacing: 1px; background: #f7f9fc; border: 1px dashed #b9c3d0; padding: 10px; border-radius: 10px; text-align: center; margin: 6px 0; }
+  .sticky-foot { position: sticky; bottom: 0; background: linear-gradient(transparent, var(--bg) 30%); padding-top: 16px; }
+  .qedit { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; background: #fbfcfe; }
+  .hide { display: none !important; }
+  .modal { position: fixed; inset: 0; background: rgba(11,26,46,.45); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 50; }
+  .modal .box { background: #fff; border-radius: 16px; padding: 20px; max-width: 420px; width: 100%; }
+  @media (min-width: 700px) { .grid { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); } }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#" data-go=""><span class="dot"></span> NovaBallot</a>
+  <nav><a href="#" data-go="">Vote</a><a href="#" data-go="admin">Manager</a></nav>
+</header>
+<div class="banner">Preview with made-up communities and voters. No emails or texts are sent.</div>
+<main id="app"><p class="muted">Loading…</p></main>
+
+<script>
+const $app = document.getElementById("app");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (iso) => iso ? new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+let memPin = "";
+const pin = () => { try { return sessionStorage.getItem("adminPin") || memPin; } catch { return memPin; } };
+const setPin = (v) => { memPin = v; try { v ? sessionStorage.setItem("adminPin", v) : sessionStorage.removeItem("adminPin"); } catch {} };
+
+async function api(method, path, body, admin) {
+  if (window.NB_LOCAL) {
+    const core = await window.NB_LOCAL.ready;
+    const r = await core.handle(method, "/api/" + path, body || {}, { "x-admin-pin": admin ? pin() : "" });
+    if (r.status >= 300) { const e = new Error(r.json.error || "Something went wrong."); e.status = r.status; throw e; }
+    return r.json;
+  }
+  const res = await fetch("api/vote/" + path, {
+    method, headers: { "content-type": "application/json", ...(admin ? { "x-admin-pin": pin() } : {}) },
+    body: method === "POST" ? JSON.stringify(body || {}) : undefined,
+  });
+  let json = {}; try { json = await res.json(); } catch {}
+  if (!res.ok) { const e = new Error(json.error || "Something went wrong."); e.status = res.status; throw e; }
+  return json;
+}
+const errBox = (m) => `<div class="err" role="alert">${esc(m)}</div>`;
+
+// ---------------- router ----------------
+async function route() {
+  const h = currentPath();
+  const [a, b, c] = h.split("/");
+  window.scrollTo(0, 0);
+  try {
+    clearInterval(window.__live);
+    if (a === "v" && b) return voteScreen(decodeURIComponent(b));
+    if (a === "link" && b) return linkScreen(decodeURIComponent(b));
+    if (a === "results" && b) return resultsScreen(b);
+    if (a === "admin") {
+      if (!pin()) return adminLogin();
+      if (b === "new") return adminNew();
+      if (b === "e" && c) return adminElection(c);
+      return adminHome();
+    }
+    return home();
+  } catch (e) { $app.innerHTML = errBox(e.message); }
+}
+// Navigation: the live site uses #/path links; the Claude preview keeps the path in memory.
+const HASHNAV = !window.NB_LOCAL;
+let memPath = "";
+function currentPath() { return HASHNAV ? location.hash.replace(/^#\/?/, "") : memPath; }
+function go(path) { if (HASHNAV) location.hash = "#/" + path; else { memPath = path; route(); } }
+if (HASHNAV) window.addEventListener("hashchange", route);
+document.addEventListener("click", (ev) => {
+  const a = ev.target.closest("[data-go]");
+  if (!a) return;
+  ev.preventDefault();
+  go(a.dataset.go);
+});
+const voterLink = (code) => HASHNAV ? location.origin + location.pathname + "#/v/" + code : "Voting code " + code;
+
+// In-page dialog (browser confirm boxes are blocked in some viewers)
+function ask(message, yes = "Yes, continue") {
+  return new Promise((resolve) => {
+    const d = document.createElement("div");
+    d.className = "modal";
+    d.innerHTML = `<div class="box" role="dialog" aria-modal="true"><p>${esc(message)}</p><div class="row"><button class="secondary" data-a="0">Cancel</button><button data-a="1">${esc(yes)}</button></div></div>`;
+    d.onclick = (ev) => { const b = ev.target.closest("[data-a]"); if (!b) return; d.remove(); resolve(b.dataset.a === "1"); };
+    document.body.appendChild(d);
+    d.querySelector('[data-a="1"]').focus();
+  });
+}
+function askText(message, yes) {
+  return new Promise((resolve) => {
+    const d = document.createElement("div");
+    d.className = "modal";
+    d.innerHTML = `<div class="box" role="dialog" aria-modal="true"><p>${esc(message)}</p><input type="text" id="askT" maxlength="200"><div class="row" style="margin-top:12px"><button class="secondary" data-a="0">Cancel</button><button data-a="1">${esc(yes)}</button></div></div>`;
+    d.onclick = (ev) => { const b = ev.target.closest("[data-a]"); if (!b) return; const v = d.querySelector("#askT").value.trim(); d.remove(); resolve(b.dataset.a === "1" ? v : ""); };
+    document.body.appendChild(d); d.querySelector("#askT").focus();
+  });
+}
+function editContact(u) {
+  return new Promise((resolve) => {
+    const d = document.createElement("div");
+    d.className = "modal";
+    d.innerHTML = `<div class="box" role="dialog" aria-modal="true"><h2>Unit ${esc(u.label)} contact</h2>
+      <label for="ecE">Email</label><input type="text" id="ecE" inputmode="email" value="${esc(u.contact.email)}">
+      <label for="ecP">Mobile phone</label><input type="text" id="ecP" inputmode="tel" value="${esc(u.contact.phoneShown)}">
+      <p class="small muted">A changed email or phone shows as not verified until the owner taps a new verification link.</p>
+      <div class="row"><button class="secondary" data-a="0">Cancel</button><button data-a="1">Save</button></div></div>`;
+    d.onclick = (ev) => { const b = ev.target.closest("[data-a]"); if (!b) return; const r = { email: d.querySelector("#ecE").value, phone: d.querySelector("#ecP").value }; d.remove(); resolve(b.dataset.a === "1" ? r : null); };
+    document.body.appendChild(d);
+  });
+}
+const fmtPhone = (p) => (p && p.length === 12 ? `(${p.slice(2, 5)}) ${p.slice(5, 8)}-${p.slice(8)}` : p || "");
+// datetime-local values are treated as US Central time (the communities are in Texas)
+function centralOffset(iso) {
+  const dt = new Date(iso);
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", timeZoneName: "shortOffset" }).formatToParts(dt);
+  const m = (parts.find((p) => p.type === "timeZoneName") || {}).value?.match(/GMT([+-]\d+)/);
+  return m ? parseInt(m[1]) : -6;
+}
+function toLocalInput(iso) {
+  const off = centralOffset(iso);
+  return new Date(Date.parse(iso) + off * 3600000).toISOString().slice(0, 16);
+}
+function fromLocalInput(v) {
+  if (!v) return "";
+  const guess = Date.parse(v + ":00Z");
+  const off = centralOffset(new Date(guess).toISOString());
+  return new Date(guess - off * 3600000).toISOString();
+}
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); if (btn) { const t = btn.textContent; btn.textContent = "Copied"; setTimeout(() => (btn.textContent = t), 1500); } }
+  catch { if (btn) btn.textContent = "Copy didn't work here"; }
+}
+
+// ---------------- home ----------------
+async function home() {
+  $app.innerHTML = `
+    <div class="card">
+      <h1>Cast your vote</h1>
+      <p class="muted">Enter the voting code from your election notice. Each home gets its own code, and each code votes once.</p>
+      <form id="codeForm">
+        <input class="code" id="code" type="text" inputmode="text" autocomplete="one-time-code" placeholder="ABCD-1234" maxlength="9" aria-label="Voting code">
+        <div id="codeErr"></div>
+        <p><button class="block" type="submit">Continue</button></p>
+      </form>
+    </div>
+    <div class="card" id="demo"><p class="muted">Loading sample codes…</p></div>`;
+  const codeIn = document.getElementById("code");
+  codeIn.addEventListener("input", () => {
+    let v = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    if (v.length > 4) v = v.slice(0, 4) + "-" + v.slice(4);
+    codeIn.value = v;
+  });
+  document.getElementById("codeForm").onsubmit = (ev) => {
+    ev.preventDefault();
+    const v = codeIn.value.trim();
+    if (v.replace(/-/g, "").length !== 8) { document.getElementById("codeErr").innerHTML = errBox("Voting codes have 8 letters and numbers, like ABCD-1234."); return; }
+    go("v/" + encodeURIComponent(v));
+  };
+  try {
+    const d = await api("GET", "demo");
+    document.getElementById("demo").innerHTML = d.empty ? `<h2>No elections yet</h2><p class="muted small">Open <a href="#" data-go="admin">Manager</a> and press Reset sample data to load the sample communities.</p>` : `
+      <h2>Try it with sample voters</h2>
+      <p class="muted small">These made-up codes let you test the voter side. Each one works once, and the manager can reset the sample data.</p>
+      ${d.open.map((e) => `
+        <h3>${esc(e.community)}</h3>
+        <p class="small muted">${esc(e.name)}</p>
+        <div class="chips">${e.codes.map((c) => `<a class="chip mono" href="#" data-go="v/${c.code}">Unit ${esc(c.label)}: ${c.code}</a>`).join("") || '<span class="muted small">All sample codes are used. Reset in Manager.</span>'}
+        ${e.proxyHolder ? `<a class="chip mono" href="#" data-go="v/${e.proxyHolder.code}">Unit ${esc(e.proxyHolder.label)} (holds proxies): ${e.proxyHolder.code}</a>` : ""}</div>`).join("")}
+      ${d.closed.length ? `<h3 style="margin-top:16px">Finished elections</h3>${d.closed.map((e) => `<p><a href="#" data-go="results/${e.id}">${esc(e.community)}: ${esc(e.name)} results</a></p>`).join("")}` : ""}
+      <p class="small muted" style="margin-top:16px">Manager side: open <a href="#" data-go="admin">Manager</a>${d.adminPinHint ? ` and use preview PIN <b class="mono">${d.adminPinHint}</b>` : ""}.</p>`;
+  } catch (e) { document.getElementById("demo").innerHTML = errBox(e.message); }
+}
+
+// ---------------- proxy form (shared) ----------------
+function holderSelect(v) {
+  return `<label for="holder">Who should hold your proxy?</label>
+    <select id="holder"><option value="">Choose…</option><option value="board">Board secretary</option><option value="person">A person I name</option>
+      ${v.otherUnits.map((u) => `<option value="${u.id}">Owner of unit ${esc(u.label)}</option>`).join("")}</select>
+    <div id="personWrap" class="hide"><label for="holderName">Their full name</label><input type="text" id="holderName" maxlength="80" autocomplete="off"></div>`;
+}
+function wireHolder() {
+  const h = document.getElementById("holder");
+  h.onchange = () => document.getElementById("personWrap").classList.toggle("hide", h.value !== "person");
+  return () => ({ holder: h.value, holderName: (document.getElementById("holderName") || {}).value || "" });
+}
+
+// ---------------- owner link from email or text ----------------
+async function linkScreen(token) {
+  $app.innerHTML = `<p class="muted">Checking your link…</p>`;
+  let r;
+  try { r = await api("POST", "link/open", { token }); }
+  catch (e) { $app.innerHTML = `<div class="card">${errBox(e.message)}<a class="btn secondary" href="#" data-go="">Home</a></div>`; return; }
+  if (r.kind === "verify") {
+    $app.innerHTML = `<div class="card"><div class="ok"><b>${r.already ? "Already confirmed." : "Thank you, it's confirmed."}</b><br>
+      ${r.channel === "sms" ? "Phone" : "Email"} ${esc(r.shown)} is now verified for unit ${esc(r.unit)} at ${esc(r.community)}.</div>
+      <p class="small muted">Meeting notices and proxy links for this unit can now go to this ${r.channel === "sms" ? "number" : "address"}.</p></div>`;
+    return;
+  }
+  const v = r.view, E = v.election;
+  const head = `<div class="card"><div class="chips"><span class="chip">Opened from your ${r.channel === "sms" ? "text" : "email"} to ${esc(r.shown)}</span>
+      ${E.meetingAt ? `<span class="chip">Meeting ${fmt(E.meetingAt)}</span>` : ""}</div>
+    <h1>${esc(E.community)}</h1><p class="muted" style="margin:0">${esc(E.name)} · Unit ${esc(v.unit.label)}${v.unit.share != null ? ` · ownership ${v.unit.share}%` : ""}</p></div>`;
+  if (v.proxyGiven) {
+    $app.innerHTML = head + `<div class="card"><div class="ok"><b>A proxy for unit ${esc(v.unit.label)} is on file.</b><br>Holder: ${esc(v.proxyGiven.holderName)}. Received ${fmt(v.proxyGiven.at)}.${v.proxyGiven.receipt ? ` Receipt ${esc(v.proxyGiven.receipt)}.` : ""}</div>
+      <p class="small muted">Only one proxy counts per unit. If this wasn't you, contact your manager.</p></div>`;
+    return;
+  }
+  if (v.voted) { $app.innerHTML = head + `<div class="card"><div class="ok">A ballot was already cast for this unit, so a proxy isn't needed.</div></div>`; return; }
+  if (r.expired || E.status !== "open") { $app.innerHTML = head + `<div class="card">${errBox("This link has expired. The meeting has started or proxy collection is closed.")}</div>`; return; }
+  if (r.used) { $app.innerHTML = head + `<div class="card">${errBox("This link was already used.")}</div>`; return; }
+  $app.innerHTML = head + `<div class="card">
+    <h2>Step 1: Confirm it's you</h2>
+    <p class="small muted">Records show <b>${esc(v.unit.owner)}</b> as the owner of unit ${esc(v.unit.label)}.</p>
+    <label class="opt" style="font-weight:400"><input type="checkbox" id="confirmOwner"> I own unit ${esc(v.unit.label)}, or I'm authorized to act for its owner.</label>
+    <h2 style="margin-top:18px">Step 2: Name your proxy</h2>
+    <p class="small muted">Your proxy holder can attend the meeting and vote for your unit. Your unit counts toward quorum as soon as this is received.</p>
+    ${holderSelect(v)}
+    <h2 style="margin-top:18px">Step 3: Sign</h2>
+    <label for="sig">Type your full name</label><input type="text" id="sig" maxlength="80" autocomplete="name">
+    <p class="small muted">This proxy is for the meeting on ${E.meetingAt ? fmt(E.meetingAt) : "the date in your notice"} and any adjournment of it. It replaces any earlier proxy for this unit.</p>
+    <div id="lerr"></div>
+    <button class="block" id="sendProxy">Send my proxy</button></div>`;
+  const getHolder = wireHolder();
+  document.getElementById("sendProxy").onclick = async (ev) => {
+    const h = getHolder();
+    if (!h.holder) { document.getElementById("lerr").innerHTML = errBox("Choose who will hold your proxy."); return; }
+    ev.target.disabled = true;
+    try {
+      const x = await api("POST", "link/proxy", { token, ...h, signature: document.getElementById("sig").value, confirmOwner: document.getElementById("confirmOwner").checked });
+      $app.innerHTML = head + `<div class="card"><div class="ok"><b>Your proxy is in. Thank you.</b><br>Holder: ${esc(x.holderName)}. Received ${fmt(x.at)}.</div>
+        <p>Your receipt</p><div class="receipt">${esc(x.receipt)}</div>
+        <p class="small muted">${x.emailedTo ? `A copy of this receipt went to ${esc(x.emailedTo)} (in the preview it waits in the test outbox).` : "Save this receipt."}</p></div>`;
+    } catch (e) { ev.target.disabled = false; document.getElementById("lerr").innerHTML = errBox(e.message); }
+  };
+}
+
+// ---------------- voter ----------------
+async function voteScreen(code) {
+  $app.innerHTML = `<p class="muted">Checking your code…</p>`;
+  let v;
+  try { v = await api("POST", "vote/lookup", { code }); }
+  catch (e) { $app.innerHTML = `<div class="card">${errBox(e.message)}<a class="btn secondary" href="#" data-go="">Try another code</a></div>`; return; }
+  const E = v.election;
+  const head = `
+    <div class="card">
+      <div class="chips"><span class="chip ${E.status}">${E.status === "open" ? (E.onlineVoting ? "Voting open" : "Proxies open") : E.status === "closed" ? "Voting closed" : "Not open yet"}</span>
+      ${E.closesAt && E.status === "open" ? `<span class="chip">Closes ${fmt(E.closesAt)}</span>` : ""}</div>
+      <h1>${esc(E.name)}</h1>
+      <p class="muted" style="margin:0">${esc(E.community)} · Unit ${esc(v.unit.label)}${v.unit.share != null ? ` · ownership share ${v.unit.share}%` : ""}</p>
+    </div>`;
+
+  if (v.voted) {
+    $app.innerHTML = head + `<div class="card"><div class="ok"><b>A ballot was cast for this unit.</b><br>${v.voted.via === "proxy" ? `Your proxy holder (${esc(v.voted.by)}) voted on ${fmt(v.voted.at)}.` : v.voted.via === "paper" ? `A paper ballot was recorded on ${fmt(v.voted.at)}.` : `You voted on ${fmt(v.voted.at)}.`}</div>
+      <p class="muted small">Each unit votes once. Your choices are secret: the manager sees that your unit voted, not how.</p>
+      ${E.resultsVisible ? `<a class="btn" href="#" data-go="results/${E.id}">See results</a>` : `<p class="small muted">Results show here after voting closes.</p>`}</div>`;
+    return;
+  }
+  if (E.status !== "open") {
+    $app.innerHTML = head + `<div class="card"><p>${E.status === "closed" ? "Voting has closed." : "Voting hasn't opened yet. Come back once it opens."}</p>${E.resultsVisible && E.status === "closed" ? `<a class="btn" href="#" data-go="results/${E.id}">See results</a>` : ""}</div>`;
+    return;
+  }
+  if (v.proxyGiven) {
+    $app.innerHTML = head + `<div class="card"><div class="ok"><b>Your proxy is with ${esc(v.proxyGiven.holderName)}.</b><br>Given on ${fmt(v.proxyGiven.at)}. It counts toward quorum.</div>
+      <p class="muted small">Changed your mind? You can take the proxy back and vote yourself, as long as the proxy hasn't been used.</p>
+      <div id="msg"></div><button class="secondary block" id="revoke">Take back my proxy</button></div>`;
+    document.getElementById("revoke").onclick = async () => {
+      try { await api("POST", "vote/revoke", { code }); voteScreen(code); } catch (e) { document.getElementById("msg").innerHTML = errBox(e.message); }
+    };
+    return;
+  }
+
+  const sel = {}; E.questions.forEach((q) => (sel[q.id] = { choices: [], writeIn: "" }));
+  $app.innerHTML = head + `
+    <div class="tabs ${E.onlineVoting ? "" : "hide"}" id="mode">
+      <button class="on" data-m="ballot">Vote now</button>
+      ${E.allowProxies ? `<button data-m="proxy">Give a proxy instead</button>` : ""}
+    </div>
+    <div id="ballot" class="card ${E.onlineVoting ? "" : "hide"}">
+      ${E.questions.map((q) => `
+        <div class="q" data-q="${q.id}">
+          <h2>${esc(q.title)}</h2>
+          ${q.description ? `<p class="muted small">${esc(q.description)}</p>` : ""}
+          <p class="small muted">${q.maxChoices > 1 ? `Pick up to ${q.maxChoices}.` : "Pick one."} You can also leave it blank.</p>
+          ${q.options.map((o) => `<label class="opt"><input type="${q.maxChoices > 1 ? "checkbox" : "radio"}" name="${q.id}" value="${o.id}"> <span>${esc(o.label)}</span></label>`).join("")}
+          ${q.allowWriteIn ? `<label class="small" style="font-weight:600">Write-in candidate (counts as one pick)</label><input type="text" maxlength="80" data-writein="${q.id}" placeholder="Name">` : ""}
+          <div class="small muted" data-count="${q.id}"></div>
+        </div>`).join("")}
+      ${v.proxiesHeld.length ? `<div class="q"><h2>Proxies you hold</h2><p class="small muted">These owners gave you their proxy. Tick each one you want to cast the same choices for.</p>
+        ${v.proxiesHeld.map((p) => `<label class="opt"><input type="checkbox" name="alsoFor" value="${p.id}" checked> <span>Also vote for unit ${esc(p.label)}</span></label>`).join("")}</div>` : ""}
+      <div id="err"></div>
+      <div class="sticky-foot"><button class="block" id="review">Review my ballot</button></div>
+    </div>
+    <div id="proxy" class="card ${E.onlineVoting ? "hide" : ""}">
+      <h2>${E.onlineVoting ? "Give your vote to someone else" : "Give your proxy"}</h2>
+      <p class="muted small">${E.onlineVoting ? "A proxy lets another owner, the board secretary or a person you name vote for your unit." : "Voting happens at the meeting. A proxy lets someone attend and vote for your unit."} Your unit counts toward quorum.</p>
+      ${holderSelect(v)}
+      <div id="perr"></div>
+      <p><button class="block" id="giveProxy">Give my proxy</button></p>
+    </div>`;
+
+  document.querySelectorAll("#mode button").forEach((b) => (b.onclick = () => {
+    document.querySelectorAll("#mode button").forEach((x) => x.classList.toggle("on", x === b));
+    document.getElementById("ballot").classList.toggle("hide", b.dataset.m !== "ballot");
+    document.getElementById("proxy").classList.toggle("hide", b.dataset.m !== "proxy");
+  }));
+
+  const refresh = () => {
+    E.questions.forEach((q) => {
+      const boxes = [...document.querySelectorAll(`input[name="${q.id}"]`)];
+      sel[q.id].choices = boxes.filter((x) => x.checked).map((x) => x.value);
+      const wi = document.querySelector(`[data-writein="${q.id}"]`);
+      sel[q.id].writeIn = wi ? wi.value.trim() : "";
+      const used = sel[q.id].choices.length + (sel[q.id].writeIn ? 1 : 0);
+      boxes.forEach((x) => { x.closest(".opt").classList.toggle("sel", x.checked); if (q.maxChoices > 1) x.disabled = !x.checked && used >= q.maxChoices; });
+      if (wi && q.maxChoices > 1) wi.disabled = !sel[q.id].writeIn && used >= q.maxChoices;
+      const cnt = document.querySelector(`[data-count="${q.id}"]`);
+      if (cnt) cnt.textContent = q.maxChoices > 1 ? `${used} of ${q.maxChoices} picked` : "";
+    });
+  };
+  document.getElementById("ballot").addEventListener("input", refresh);
+  document.getElementById("ballot").addEventListener("change", refresh);
+  refresh();
+
+  document.getElementById("review").onclick = () => {
+    refresh();
+    const alsoFor = [...document.querySelectorAll('input[name="alsoFor"]:checked')].map((x) => x.value);
+    const alsoLabels = v.proxiesHeld.filter((p) => alsoFor.includes(p.id)).map((p) => p.label);
+    const lines = E.questions.map((q) => {
+      const picks = sel[q.id].choices.map((id) => q.options.find((o) => o.id === id).label);
+      if (sel[q.id].writeIn) picks.push(sel[q.id].writeIn + " (write-in)");
+      return `<tr><td><b>${esc(q.title)}</b></td><td>${picks.length ? picks.map(esc).join("<br>") : '<span class="muted">Left blank</span>'}</td></tr>`;
+    }).join("");
+    $app.innerHTML = head + `<div class="card">
+      <h2>Check your ballot</h2>
+      <table>${lines}</table>
+      <p class="small muted">${alsoLabels.length ? `Your choices also go in for unit${alsoLabels.length > 1 ? "s" : ""} ${alsoLabels.map(esc).join(", ")} as proxy. ` : ""}Once you submit, the ballot can't be changed.</p>
+      <div id="err"></div>
+      <div class="row"><button class="secondary" id="back">Change it</button><button id="submit">Submit my ballot</button></div></div>`;
+    document.getElementById("back").onclick = () => voteScreen(code);
+    document.getElementById("submit").onclick = async (ev) => {
+      ev.target.disabled = true;
+      try {
+        const r = await api("POST", "vote/cast", { code, answers: sel, alsoFor });
+        $app.innerHTML = head + `<div class="card"><div class="ok"><b>Your ballot is in. Thank you for voting.</b></div>
+          <p>Save your receipt code${r.receipts.length > 1 ? "s" : ""}. After voting closes, you can check that ${r.receipts.length > 1 ? "they appear" : "it appears"} in the published list.</p>
+          ${r.receipts.map((x) => `<div class="small muted">Unit ${esc(x.unit)}</div><div class="receipt">${esc(x.receipt)}</div>`).join("")}
+          <p class="small muted">The published list shows a short fingerprint of each receipt, never your choices or your unit.</p>
+          <a class="btn secondary block" href="#" data-go="">Done</a></div>`;
+      } catch (e) { ev.target.disabled = false; document.getElementById("err").innerHTML = errBox(e.message); }
+    };
+  };
+
+  const getHolder = wireHolder();
+  document.getElementById("giveProxy").onclick = async (ev) => {
+    const h = getHolder();
+    if (!h.holder) { document.getElementById("perr").innerHTML = errBox("Choose who will hold your proxy."); return; }
+    ev.target.disabled = true;
+    try { await api("POST", "vote/proxy", { code, ...h }); voteScreen(code); }
+    catch (e) { ev.target.disabled = false; document.getElementById("perr").innerHTML = errBox(e.message); }
+  };
+}
+
+// ---------------- results ----------------
+function resultsHtml(t, weighted) {
+  return t.questions.map((q) => {
+    const total = q.options.reduce((a, o) => a + (weighted ? o.weight : o.votes), 0) + q.writeIns.reduce((a, w) => a + (weighted ? w.weight : w.votes), 0);
+    const rows = [...q.options, ...q.writeIns.map((w) => ({ ...w, label: w.label + " (write-in)" }))]
+      .sort((a, b) => (weighted ? b.weight - a.weight : b.votes - a.votes));
+    return `<div class="q"><h3>${esc(q.title)}</h3>
+      ${rows.map((o) => { const val = weighted ? o.weight : o.votes; const pct = total ? (val / total) * 100 : 0; return `
+        <div class="resrow"><div class="top"><span>${esc(o.label)}</span><span>${weighted ? `${o.weight}% share · ` : ""}${o.votes} vote${o.votes === 1 ? "" : "s"}</span></div>
+        <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div></div>`; }).join("")}
+      ${q.maxChoices > 1 ? `<p class="small muted">Voters could pick up to ${q.maxChoices}.</p>` : ""}</div>`;
+  }).join("");
+}
+
+async function resultsScreen(id) {
+  $app.innerHTML = `<p class="muted">Loading results…</p>`;
+  try {
+    const r = await api("GET", "results/" + id);
+    $app.innerHTML = `<div class="card"><span class="chip ${r.election.status}">${r.election.status === "closed" ? "Final results" : "Live results"}</span>
+      <h1>${esc(r.election.name)}</h1><p class="muted">${esc(r.election.community)}</p>
+      ${statsHtml(r.summary, r.election.weighted)}</div>
+      <div class="card"><h2>Results</h2>${resultsHtml(r.tally, r.election.weighted)}</div>
+      <div class="card"><h2>Receipt check</h2><p class="small muted">Each ballot's receipt fingerprint. Find yours to confirm your ballot was counted.</p>
+        <input type="text" id="rc" placeholder="Paste your receipt code"><div id="rcOut" class="small" style="margin-top:8px"></div>
+        <p class="small muted mono" style="word-break:break-all">${r.tally.receipts.join(" ")}</p></div>`;
+    const list = new Set(r.tally.receipts);
+    document.getElementById("rc").oninput = async (ev) => {
+      const val = ev.target.value.trim().toUpperCase();
+      const out = document.getElementById("rcOut");
+      if (val.length < 14) { out.textContent = ""; return; }
+      const h = await sha10(val);
+      out.innerHTML = list.has(h) ? `<span style="color:var(--green)">Found: fingerprint ${h} is in the count.</span>` : `<span style="color:var(--red)">Not found. Check the code.</span>`;
+    };
+  } catch (e) { $app.innerHTML = `<div class="card">${errBox(e.message)}<a class="btn secondary" href="#" data-go="">Back</a></div>`; }
+}
+async function sha10(s) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 10);
+}
+
+function statsHtml(s, weighted) {
+  const basisShare = s.quorumBasis === "share";
+  const prog = Math.min(100, s.progressPct);
+  return `<div class="stats">
+      <div class="stat"><b>${s.unitsIn} / ${s.units}</b><span class="small muted">units in (${s.unitPct}%)</span></div>
+      <div class="stat"><b>${s.ballots}</b><span class="small muted">ballots cast</span></div>
+      <div class="stat"><b>${s.proxies}</b><span class="small muted">proxies given</span></div>
+      ${weighted ? `<div class="stat"><b>${s.sharePct}%</b><span class="small muted">ownership share in</span></div>` : ""}
+    </div>
+    <div class="small" style="display:flex;justify-content:space-between;margin-bottom:4px"><span><b>Quorum ${s.quorumMet ? "reached" : "not yet reached"}</b></span>
+      <span class="muted">${s.progressPct}% of ${s.quorumPct}% needed, by ${basisShare ? "ownership share" : "number of units"}</span></div>
+    <div class="bar"><i style="width:${prog}%;background:${s.quorumMet ? "var(--green)" : "var(--brand)"}"></i><b style="left:${Math.min(100, s.quorumPct)}%"></b></div>`;
+}
+
+// ---------------- admin ----------------
+function adminLogin() {
+  $app.innerHTML = `<div class="card"><h1>Manager sign-in</h1>
+    <p class="muted small">For the association manager or election inspector. The preview uses a shared PIN, shown on the home page.</p>
+    <form id="f"><label for="p">PIN</label><input id="p" type="password" inputmode="numeric" autocomplete="off"><div id="e"></div><p><button class="block">Sign in</button></p></form></div>`;
+  document.getElementById("f").onsubmit = async (ev) => {
+    ev.preventDefault();
+    setPin(document.getElementById("p").value.trim());
+    try { await api("POST", "admin/login", {}, true); route(); }
+    catch (e) { setPin(""); document.getElementById("e").innerHTML = errBox(e.message); }
+  };
+}
+
+async function adminCall(method, path, body) {
+  try { return await api(method, path, body, true); }
+  catch (e) { if (e.status === 401) { setPin(""); adminLogin(); } throw e; }
+}
+
+async function adminHome() {
+  $app.innerHTML = `<p class="muted">Loading…</p>`;
+  const d = await adminCall("GET", "admin/elections");
+  $app.innerHTML = `<div class="row" style="margin-bottom:12px"><h1 style="flex:1">Elections</h1><a class="btn" href="#" data-go="admin/new">+ New election</a></div>
+    ${d.elections.map((e) => `<a href="#" data-go="admin/e/${e.id}" style="text-decoration:none;color:inherit"><div class="card">
+      <div class="chips"><span class="chip ${e.status}">${e.status}</span><span class="chip">${e.summary.units} units</span></div>
+      <h2 style="margin-top:8px">${esc(e.community)}</h2><p class="muted" style="margin:0 0 10px">${esc(e.name)}</p>
+      <div class="bar"><i style="width:${Math.min(100, e.summary.progressPct)}%;background:${e.summary.quorumMet ? "var(--green)" : "var(--brand)"}"></i><b style="left:${e.summary.quorumPct}%"></b></div>
+      <p class="small muted" style="margin:6px 0 0">${e.summary.unitsIn} of ${e.summary.units} units in · quorum ${e.summary.quorumMet ? "reached" : "not yet reached"}</p>
+    </div></a>`).join("")}
+    <div class="card"><h2>Sample data</h2><p class="small muted">Puts the three sample communities back the way they started. Elections you created are removed too.</p>
+      <div id="re"></div><button class="danger" id="reset">Reset sample data</button>
+      <button class="secondary" id="out">Sign out</button></div>`;
+  document.getElementById("reset").onclick = async () => {
+    if (!await ask("Reset all preview data? Every vote, proxy and election in this preview is replaced with the samples.")) return;
+    try { await adminCall("POST", "admin/reset"); adminHome(); } catch (e) { document.getElementById("re").innerHTML = errBox(e.message); }
+  };
+  document.getElementById("out").onclick = () => { setPin(""); go(""); };
+}
+
+let adminTab = "overview";
+async function adminElection(id) {
+  $app.innerHTML = `<p class="muted">Loading…</p>`;
+  const d = await adminCall("GET", "admin/elections/" + id);
+  const E = d.election, U = d.units;
+  const statusBtn = E.status === "draft" ? `<button id="st" data-to="open">Open voting</button>` : E.status === "open" ? `<button id="st" data-to="closed" class="danger">Close voting</button>` : "";
+  $app.innerHTML = `
+    <p><a href="#" data-go="admin">← All elections</a></p>
+    <div class="card">
+      <div class="chips"><span class="chip ${E.status}">${E.status}</span>${E.weighted ? '<span class="chip">Weighted by ownership share</span>' : '<span class="chip">One vote per unit</span>'}
+        ${E.closesAt ? `<span class="chip">${E.status === "closed" ? "Closed" : "Closes"} ${fmt(E.closesAt)}</span>` : ""}</div>
+      <h1>${esc(E.community)}</h1><p class="muted" style="margin-top:0">${esc(E.name)}</p>
+      ${statsHtml(d.summary, E.weighted)}
+      ${E.meetingAt ? `<p class="small" style="margin:10px 0 0">Meeting ${fmt(E.meetingAt)}${E.noticeSentAt ? ` · notice queued ${fmt(E.noticeSentAt)}` : " · notice not sent yet"}</p>` : ""}
+      <p class="small muted" style="margin:4px 0 0">Contacts: ${d.contactSummary.emailVerified} verified emails, ${d.contactSummary.phoneVerified} verified phones. ${d.contactSummary.unreachable} units have no verified contact.</p>
+      <p class="small muted" id="live" style="margin:4px 0 0"></p>
+      <div id="se"></div>
+      <div class="row" style="margin-top:14px">${statusBtn}${E.status === "closed" ? `<a class="btn secondary" href="#" data-go="results/${E.id}">Public results page</a>` : ""}</div>
+    </div>
+    <div class="tabs" id="tabs">
+      ${["overview:Units", "proxies:Proxies received", "contacts:Owner contacts", "notice:Meeting notice", "outbox:Test outbox", "results:Results", "voters:Voter codes", "paper:Paper entry", "ballot:Ballot", "audit:Audit trail"].map((t) => { const [k, l] = t.split(":"); return `<button data-t="${k}" class="${adminTab === k ? "on" : ""}">${l}</button>`; }).join("")}
+    </div>
+    <div id="tab"></div>`;
+  const st = document.getElementById("st");
+  if (st) st.onclick = async () => {
+    const to = st.dataset.to;
+    const msg = to === "open" ? "Open voting now? Voter codes start working right away." : "Close voting now? No more ballots or proxies can come in, and results become final.";
+    if (!await ask(msg)) return;
+    try { await adminCall("POST", `admin/elections/${id}/status`, { status: to }); adminElection(id); } catch (e) { document.getElementById("se").innerHTML = errBox(e.message); }
+  };
+  document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { adminTab = b.dataset.t; document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b)); renderTab(); }));
+
+  const tab = document.getElementById("tab");
+  const here = currentPath();
+  clearInterval(window.__live);
+  window.__live = setInterval(async () => {
+    if (currentPath() !== here || !["overview", "proxies"].includes(adminTab) || document.querySelector(".modal")) return;
+    try {
+      const n = await adminCall("GET", "admin/elections/" + id);
+      if (n.summary.unitsIn !== d.summary.unitsIn || n.summary.ballots !== d.summary.ballots) { adminElection(id); return; }
+      const l = document.getElementById("live"); if (l) l.textContent = "Checked for new proxies " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+    } catch {}
+  }, 10000);
+  function renderTab() {
+    if (adminTab === "overview") {
+      tab.innerHTML = `<div class="card"><h2>Units</h2>
+        <div class="legend"><span>Not in yet</span><span class="v">Ballot (online or paper)</span><span class="pv">Voted by proxy</span><span class="p">Proxy given, not used yet</span></div>
+        <div class="grid">${U.map((u) => `<div class="tile ${u.status}" title="Unit ${esc(u.label)}">${esc(u.label)}<small>${u.status === "voted" ? (u.via === "paper" ? "PAPER" : "VOTED") : u.status === "proxyvote" ? "BY PROXY" : u.status === "proxy" ? "PROXY" : "&nbsp;"}</small></div>`).join("")}</div>
+        <p class="small muted" style="margin-top:12px">The grid shows who has taken part, never how anyone voted.</p></div>`;
+    } else if (adminTab === "proxies") {
+      const P = U.filter((u) => u.proxy).sort((a, b) => (a.proxy.at < b.proxy.at ? 1 : -1));
+      const ck = (ok, t) => `<span style="color:${ok ? "var(--green)" : "var(--red)"}">${ok ? "✓" : "✗"} ${t}</span>`;
+      tab.innerHTML = `<div class="card"><h2>Proxies received</h2>
+        <p class="small muted">Each proxy is checked when it comes in: the link belongs to this unit, it's the only proxy for the unit, the unit hasn't voted, and it arrived before the meeting. The quorum bar above counts every accepted proxy. This page checks for new ones every 10 seconds.</p>
+        ${P.length ? "" : '<p class="muted">No proxies yet. Send the meeting notice, then open a link from the test outbox to try one.</p>'}
+        ${P.map((u) => { const p = u.proxy, c = p.checks; return `<div class="qedit">
+          <div class="row"><b style="flex:1">Unit ${esc(u.label)} · ${u.share}%</b><span class="chip ${u.status === "proxyvote" ? "closed" : "open"}">${u.status === "proxyvote" ? "Used to vote" : "Accepted"}</span></div>
+          <div class="small">Holder: ${esc(p.holderName)} · via ${esc(p.via)}${p.sentTo ? ` (${esc(p.sentTo)})` : ""} · ${fmt(p.at)}${p.signedName ? ` · signed "${esc(p.signedName)}"` : ""}${p.receipt ? ` · receipt <span class="mono">${esc(p.receipt)}</span>` : ""}</div>
+          <div class="small" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">${ck(c.unitMatches, "right unit")}${ck(c.firstForUnit, "one per unit")}${ck(c.notVoted, "not already voted")}${ck(c.beforeMeeting, "before meeting")}${ck(c.signed, "signed")}${c.verifiedContact ? ck(true, "verified contact") : ""}</div>
+          ${u.status === "proxy" ? `<p style="margin:8px 0 0"><button class="secondary" data-reject="${u.id}" style="padding:7px 12px">Reject this proxy</button></p>` : ""}
+        </div>`; }).join("")}<div id="rje"></div></div>`;
+      tab.querySelectorAll("[data-reject]").forEach((b) => (b.onclick = async () => {
+        const reason = await askText("Why is this proxy rejected? The reason goes in the audit trail.", "Reject proxy");
+        if (!reason) return;
+        try { await adminCall("POST", `admin/elections/${id}/reject-proxy`, { unit: b.dataset.reject, reason }); adminTab = "proxies"; adminElection(id); }
+        catch (e) { document.getElementById("rje").innerHTML = errBox(e.message); }
+      }));
+    } else if (adminTab === "contacts") {
+      const f = window.__cf || "all";
+      const match = (u) => f === "all" || (f === "unverified" && ((u.contact.email && !u.contact.emailVerifiedAt) || (u.contact.phone && !u.contact.phoneVerifiedAt))) || (f === "none" && !((u.contact.email && u.contact.emailVerifiedAt) || (u.contact.phone && u.contact.phoneVerifiedAt)));
+      const badge = (val, ok) => !val ? '<span class="muted">none</span>' : `${esc(val)} <span style="color:${ok ? "var(--green)" : "var(--gold)"}">${ok ? "✓ verified" : "not verified"}</span>`;
+      tab.innerHTML = `<div class="card"><h2>Owner contacts</h2>
+        <p class="small muted">Each unit needs a verified email or phone before it can get an online notice. Verifying means the owner tapped a link sent to that address or number. All contacts here are made up.</p>
+        <div class="row"><select id="cf" style="flex:0 1 240px"><option value="all">All units</option><option value="unverified">Has an unverified contact</option><option value="none">No verified contact</option></select>
+          <button class="secondary" id="sendVer" style="flex:0 1 auto">Send verification to all unverified</button></div>
+        <div id="ce"></div>
+        <div style="overflow-x:auto;margin-top:10px"><table><tr><th>Unit</th><th>Owner</th><th>Email</th><th>Phone</th><th></th></tr>
+        ${U.filter(match).map((u) => `<tr><td>${esc(u.label)}</td><td>${esc(u.owner)}</td><td class="small">${badge(u.contact.email, u.contact.emailVerifiedAt)}</td><td class="small">${badge(u.contact.phoneShown, u.contact.phoneVerifiedAt)}</td>
+          <td><a href="#" class="small" data-edit="${u.id}">Edit</a></td></tr>`).join("")}</table></div></div>`;
+      document.getElementById("cf").value = f;
+      document.getElementById("cf").onchange = (ev) => { window.__cf = ev.target.value; renderTab(); };
+      document.getElementById("sendVer").onclick = async (ev) => {
+        if (!await ask("Queue a verification link for every unverified email and phone? In the preview they go to the test outbox, and nothing is sent.")) return;
+        try { const r = await adminCall("POST", `admin/elections/${id}/send-verification`); adminTab = "outbox"; adminElection(id); }
+        catch (e) { document.getElementById("ce").innerHTML = errBox(e.message); }
+      };
+      tab.querySelectorAll("[data-edit]").forEach((a) => (a.onclick = async (ev) => {
+        ev.preventDefault();
+        const u = U.find((x) => x.id === a.dataset.edit);
+        const r = await editContact(u);
+        if (!r) return;
+        try { await adminCall("POST", `admin/elections/${id}/contact`, { unit: u.id, ...r }); adminTab = "contacts"; adminElection(id); }
+        catch (e) { document.getElementById("ce").innerHTML = errBox(e.message); }
+      }));
+    } else if (adminTab === "notice") {
+      const cs = d.contactSummary;
+      const def = E.meetingAt ? toLocalInput(E.meetingAt) : "";
+      tab.innerHTML = `<div class="card"><h2>Meeting notice with proxy links</h2>
+        <p class="small muted">Each owner with a verified contact gets a private one-time link. The link opens their own unit's proxy form and stops working when the meeting starts. Units that already voted or gave a proxy are skipped.</p>
+        ${E.status !== "open" ? errBox("Open the election first.") : ""}
+        <label for="mt">Meeting date and time (Central)</label><input type="datetime-local" id="mt" value="${def}">
+        <p class="small muted" id="days"></p>
+        <label class="opt" style="font-weight:400"><input type="checkbox" id="chE" checked> Email (${cs.emailVerified} verified)</label>
+        <label class="opt" style="font-weight:400"><input type="checkbox" id="chS"> Text message (${cs.phoneVerified} verified)</label>
+        <label for="note">Extra note for the email (optional)</label><textarea id="note" style="min-height:70px;font-family:inherit" maxlength="600" placeholder="Agenda, location, parking…"></textarea>
+        <p class="small muted">${cs.unreachable} units have no verified contact and will need a printed notice by mail or hand delivery.</p>
+        <div id="ne"></div><button class="block" id="sendN">Queue the notice</button>
+        <p class="small muted">Preview: messages go to the test outbox. Nothing is emailed or texted.</p></div>`;
+      const mt = document.getElementById("mt"), days = document.getElementById("days");
+      const showDays = () => { const t = Date.parse(fromLocalInput(mt.value)); if (!t) { days.textContent = ""; return; } const n = Math.floor((t - Date.now()) / 86400000); days.innerHTML = n >= (E.noticeDays || 30) ? `<span style="color:var(--green)">${n} days away, which meets the ${E.noticeDays || 30}-day notice setting.</span>` : `<span style="color:var(--red)">${n} days away. The notice needs at least ${E.noticeDays || 30} days.</span>`; };
+      mt.oninput = showDays; showDays();
+      document.getElementById("sendN").onclick = async () => {
+        const channels = [document.getElementById("chE").checked && "email", document.getElementById("chS").checked && "sms"].filter(Boolean);
+        if (!await ask(`Queue the meeting notice by ${channels.map((c) => (c === "sms" ? "text" : "email")).join(" and ") || "nothing"}? In the preview it goes to the test outbox only.`)) return;
+        try { await adminCall("POST", `admin/elections/${id}/send-notice`, { meetingAt: fromLocalInput(mt.value), channels, message: document.getElementById("note").value }); adminTab = "outbox"; adminElection(id); }
+        catch (e) { document.getElementById("ne").innerHTML = errBox(e.message); }
+      };
+    } else if (adminTab === "outbox") {
+      tab.innerHTML = `<div class="card"><p class="muted">Loading…</p></div>`;
+      adminCall("GET", `admin/elections/${id}/outbox`).then((o) => {
+        const msgs = o.batches.flatMap((b) => b.messages.map((m) => ({ ...m, kind: b.kind, at: b.at, note: b.note })));
+        const kindLabel = { verify: "Verify contact", notice: "Meeting notice", receipt: "Proxy receipt" };
+        const skipped = o.batches.filter((b) => b.skipped).flatMap((b) => b.skipped);
+        tab.innerHTML = `<div class="card"><h2>Test outbox</h2>
+          <p class="small muted">What the real site would email or text. Nothing here was sent. Tap Open link to act as that owner.</p>
+          <input type="text" id="ob" placeholder="Find a unit number">
+          ${skipped.length ? `<p class="small" style="margin-top:10px"><b>Needs a printed notice:</b> units ${skipped.map(esc).join(", ")}</p>` : ""}
+          <p class="small muted">${msgs.length} messages</p><div id="obl"></div></div>`;
+        const draw = () => {
+          const q = document.getElementById("ob").value.trim();
+          const list = msgs.filter((m) => !q || m.label === q || m.label.startsWith(q)).slice(0, 60);
+          document.getElementById("obl").innerHTML = list.map((m) => `<div class="qedit">
+            <div class="small"><b>${kindLabel[m.kind] || m.kind}</b> · ${m.channel === "sms" ? "Text" : "Email"} to ${esc(m.channel === "sms" ? fmtPhone(m.to) : m.to)} · unit ${esc(m.label)} · ${fmt(m.at)}</div>
+            ${m.subject ? `<div style="margin-top:4px"><b>${esc(m.subject)}</b></div>` : ""}
+            <div class="small" style="margin-top:4px;white-space:pre-wrap">${esc(m.body)}${m.note ? "\n\n" + esc(m.note) : ""}</div>
+            ${m.token ? `<p style="margin:8px 0 0"><button class="secondary" data-go="link/${esc(m.token)}" style="padding:7px 12px">Open link as this owner</button></p>` : ""}
+          </div>`).join("") + (msgs.length > 60 && !q ? `<p class="small muted">Showing the newest 60. Find a unit to see others.</p>` : "");
+        };
+        document.getElementById("ob").oninput = draw; draw();
+      }).catch((e) => (tab.innerHTML = errBox(e.message)));
+    } else if (adminTab === "results") {
+      tab.innerHTML = d.tally.hidden
+        ? `<div class="card"><h2>Results</h2><p><b>${d.tally.ballotCount}</b> ballots are in.</p><p class="muted small">Results stay sealed until you close voting, so nobody, including the manager, sees a running count. You can change this when creating an election.</p></div>`
+        : `<div class="card"><h2>Results</h2>${resultsHtml(d.tally, E.weighted)}</div>`;
+    } else if (adminTab === "voters") {
+      tab.innerHTML = `<div class="card"><h2>Voter list</h2>
+        <p class="small muted">Each unit has one private voting code. In the real site these go out by email, text or a printed notice. In this preview nothing is sent: copy a link to test it.</p>
+        <div class="row"><button class="secondary" id="csv">Copy list with codes (CSV)</button></div>
+        <div style="overflow-x:auto;margin-top:10px"><table><tr><th>Unit</th><th>Owner</th>${E.weighted ? "<th>Share</th>" : ""}<th>Status</th><th>Code</th></tr>
+        ${U.map((u) => `<tr><td>${esc(u.label)}</td><td>${esc(u.owner)}<div class="small muted">${esc(u.email)}</div></td>${E.weighted ? `<td>${u.share}%</td>` : ""}
+          <td class="small">${u.status === "none" ? '<span class="muted">Not yet</span>' : u.status === "proxy" ? `Proxy to ${esc(u.proxyHolder)}` : u.status === "proxyvote" ? "Voted by proxy" : u.via === "paper" ? "Paper ballot" : "Voted online"}${u.at ? `<div class="muted">${fmt(u.at)}</div>` : ""}</td>
+          <td><span class="mono small">${u.code}</span><br><a href="#" data-go="v/${u.code}" class="small">Open</a> · <a href="#" data-copy="${u.code}" class="small">${HASHNAV ? "Copy link" : "Copy code"}</a></td></tr>`).join("")}
+        </table></div></div>`;
+      tab.querySelectorAll("[data-copy]").forEach((a) => (a.onclick = async (ev) => {
+        ev.preventDefault();
+        await copyText(voterLink(a.dataset.copy), a);
+      }));
+      document.getElementById("csv").onclick = () => {
+        const rows = [["unit", "owner", "email", ...(E.weighted ? ["share"] : []), "code", "link", "status"]]
+          .concat(U.map((u) => [u.label, u.owner, u.email, ...(E.weighted ? [u.share] : []), u.code, voterLink(u.code), u.status]));
+        copyText(toCsv(rows), document.getElementById("csv"));
+      };
+    } else if (adminTab === "paper") {
+      const free = U.filter((u) => u.status === "none");
+      tab.innerHTML = E.status !== "open" ? `<div class="card"><p class="muted">Paper ballots and proxies can be entered while voting is open.</p></div>` : `
+        <div class="card"><h2>Enter a paper or in-person ballot</h2>
+          <p class="small muted">For owners who vote on paper, at the meeting, or through the board secretary's proxy. The unit is marked as voted, and the choices go in as a secret ballot.</p>
+          <label>Unit</label><select id="pbU"><option value="">Choose a unit…</option>${free.map((u) => `<option value="${u.id}">Unit ${esc(u.label)}, ${esc(u.owner)}</option>`).join("")}</select>
+          <div id="pbQ">${E.questions.map((q) => `<div class="q"><h3>${esc(q.title)}</h3>${q.options.map((o) => `<label class="opt"><input type="${q.maxChoices > 1 ? "checkbox" : "radio"}" name="p_${q.id}" value="${o.id}"> ${esc(o.label)}</label>`).join("")}
+            ${q.allowWriteIn ? `<input type="text" data-pwi="${q.id}" placeholder="Write-in (optional)">` : ""}</div>`).join("")}</div>
+          <div id="pbE"></div><button id="pbGo" class="block">Record paper ballot</button></div>
+        ${E.allowProxies ? `<div class="card"><h2>Record a paper proxy</h2>
+          <label>Unit giving the proxy</label><select id="ppU"><option value="">Choose a unit…</option>${free.map((u) => `<option value="${u.id}">Unit ${esc(u.label)}, ${esc(u.owner)}</option>`).join("")}</select>
+          <label>Proxy holder</label><select id="ppH"><option value="board">Board secretary</option>${U.map((u) => `<option value="${u.id}">Owner of unit ${esc(u.label)}</option>`).join("")}</select>
+          <div id="ppE"></div><button id="ppGo" class="block secondary">Record paper proxy</button></div>` : ""}`;
+      if (E.status !== "open") return;
+      document.getElementById("pbGo").onclick = async () => {
+        const unit = document.getElementById("pbU").value;
+        if (!unit) { document.getElementById("pbE").innerHTML = errBox("Choose the unit first."); return; }
+        const answers = {};
+        E.questions.forEach((q) => {
+          answers[q.id] = { choices: [...document.querySelectorAll(`input[name="p_${q.id}"]:checked`)].map((x) => x.value) };
+          const wi = document.querySelector(`[data-pwi="${q.id}"]`); if (wi && wi.value.trim()) answers[q.id].writeIn = wi.value.trim();
+        });
+        if (!await ask("Record this paper ballot? It can't be changed afterwards.")) return;
+        try { await adminCall("POST", `admin/elections/${id}/paper-ballot`, { unit, answers }); adminTab = "overview"; adminElection(id); }
+        catch (e) { document.getElementById("pbE").innerHTML = errBox(e.message); }
+      };
+      const pp = document.getElementById("ppGo");
+      if (pp) pp.onclick = async () => {
+        const unit = document.getElementById("ppU").value, holder = document.getElementById("ppH").value;
+        if (!unit) { document.getElementById("ppE").innerHTML = errBox("Choose the unit giving the proxy."); return; }
+        try { await adminCall("POST", `admin/elections/${id}/paper-proxy`, { unit, holder }); adminTab = "overview"; adminElection(id); }
+        catch (e) { document.getElementById("ppE").innerHTML = errBox(e.message); }
+      };
+    } else if (adminTab === "ballot") {
+      tab.innerHTML = `<div class="card"><h2>Ballot</h2>
+        ${E.questions.map((q) => `<div class="q"><h3>${esc(q.title)}</h3>${q.description ? `<p class="small muted">${esc(q.description)}</p>` : ""}
+          <p class="small muted">${q.type === "yesno" ? "Yes / No / Abstain" : `Pick up to ${q.maxChoices}${q.allowWriteIn ? ", write-ins allowed" : ""}`}</p>
+          <ul>${q.options.map((o) => `<li>${esc(o.label)}</li>`).join("")}</ul></div>`).join("")}
+        <p class="small muted">Quorum: ${E.quorumPct}% by ${E.quorumBasis === "share" ? "ownership share" : "number of units"}. Proxies ${E.allowProxies ? "allowed" : "not allowed"}. Results ${E.hideResultsUntilClosed ? "sealed until voting closes" : "visible while voting"}.</p>
+        ${!E.sample ? `<div id="de"></div><button class="danger" id="del">Delete this election</button>` : ""}</div>`;
+      const del = document.getElementById("del");
+      if (del) del.onclick = async () => {
+        if (!await ask("Delete this election and every ballot in it? This can't be undone.")) return;
+        try { await adminCall("POST", `admin/elections/${id}/delete`); go("admin"); } catch (e) { document.getElementById("de").innerHTML = errBox(e.message); }
+      };
+    } else if (adminTab === "audit") {
+      tab.innerHTML = `<div class="card"><p class="muted">Loading…</p></div>`;
+      adminCall("GET", `admin/elections/${id}/audit`).then((a) => {
+        tab.innerHTML = `<div class="card"><h2>Audit trail</h2><p class="small muted">Every ballot, proxy and status change, with the time. It records who took part, never how they voted.</p>
+          <button class="secondary" id="acsv">Copy as CSV</button>
+          <table style="margin-top:10px">${a.audit.map((x) => `<tr><td class="small muted" style="white-space:nowrap">${fmt(x.at)}</td><td>${esc(x.text)}</td></tr>`).join("")}</table></div>`;
+        document.getElementById("acsv").onclick = (ev) => copyText(toCsv([["time", "event"]].concat(a.audit.map((x) => [x.at, x.text]))), ev.target);
+      }).catch((e) => (tab.innerHTML = errBox(e.message)));
+    }
+  }
+  renderTab();
+}
+
+function toCsv(rows) {
+  const cell = (c) => {
+    let v = String(c ?? "");
+    if (/^[=+\-@]/.test(v)) v = "'" + v;
+    return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  };
+  return rows.map((r) => r.map(cell).join(",")).join("\n");
+}
+
+function adminNew() {
+  const qs = [{ type: "choose", title: "Board of Directors", maxChoices: 2, allowWriteIn: true, options: "Candidate One\nCandidate Two\nCandidate Three" }, { type: "yesno", title: "Approve the annual budget" }];
+  $app.innerHTML = `<p><a href="#" data-go="admin">← All elections</a></p>
+    <div class="card"><h1>New election</h1>
+      <label>Community name</label><input type="text" id="community" placeholder="Oak Hollow HOA">
+      <label>Election name</label><input type="text" id="name" placeholder="2027 Annual Meeting Election">
+      <div class="row"><div><label>Voting closes</label><input type="datetime-local" id="closes"></div></div>
+    </div>
+    <div class="card"><h2>Questions</h2><div id="qs"></div>
+      <div class="row"><button class="secondary" id="addC">+ Candidates or options</button><button class="secondary" id="addY">+ Yes / No question</button></div></div>
+    <div class="card"><h2>Units and owners</h2>
+      <label class="opt" style="font-weight:400"><input type="checkbox" id="weighted"> Votes count by ownership share (common for condos)</label>
+      <p class="small muted">One unit per line: <span class="mono">unit, owner name, email, share %</span>. Only the unit is required unless votes are weighted. Use made-up details in this preview.</p>
+      <textarea id="units">1, Test Owner, owner1@example.com\n2, Test Owner, owner2@example.com\n3, Test Owner, owner3@example.com\n4, Test Owner, owner4@example.com</textarea>
+      <div class="row"><input type="number" id="genN" min="1" max="1000" placeholder="Or number of units, e.g. 120"><button class="secondary" id="gen">Fill 1 to N</button></div>
+    </div>
+    <div class="card"><h2>Rules</h2>
+      <div class="row"><div><label>Quorum %</label><input type="number" id="qp" value="10" min="0" max="100"></div>
+      <div><label>Quorum counts</label><select id="qb"><option value="units">Number of units</option><option value="share">Ownership share</option></select></div></div>
+      <label class="opt" style="font-weight:400"><input type="checkbox" id="proxies" checked> Owners can give a proxy</label>
+      <label class="opt" style="font-weight:400"><input type="checkbox" id="sealed" checked> Keep results sealed until voting closes</label>
+      <p class="small muted">Check the association's bylaws and state law for quorum, proxy and notice rules before a real election.</p>
+      <div id="err"></div><button class="block" id="save">Create election (as a draft)</button></div>`;
+  const qsEl = document.getElementById("qs");
+  const renderQs = () => {
+    qsEl.innerHTML = qs.map((q, i) => `<div class="qedit" data-i="${i}">
+      <div class="row"><b style="flex:1">${q.type === "yesno" ? "Yes / No / Abstain" : "Candidates or options"}</b><button class="secondary" data-rm="${i}" style="flex:none;padding:6px 10px">Remove</button></div>
+      <label>Title</label><input type="text" data-f="title" value="${esc(q.title)}">
+      ${q.type === "choose" ? `<label>One per line</label><textarea data-f="options" style="min-height:80px">${esc(q.options)}</textarea>
+        <div class="row"><div><label>Max picks</label><input type="number" data-f="maxChoices" min="1" value="${q.maxChoices}"></div>
+        <label class="opt" style="font-weight:400;margin-top:30px"><input type="checkbox" data-f="allowWriteIn" ${q.allowWriteIn ? "checked" : ""}> Allow write-ins</label></div>` : ""}
+    </div>`).join("");
+    qsEl.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { sync(); qs.splice(+b.dataset.rm, 1); renderQs(); }));
+  };
+  const sync = () => qsEl.querySelectorAll(".qedit").forEach((el) => {
+    const q = qs[+el.dataset.i];
+    el.querySelectorAll("[data-f]").forEach((f) => (q[f.dataset.f] = f.type === "checkbox" ? f.checked : f.value));
+  });
+  renderQs();
+  document.getElementById("addC").onclick = () => { sync(); qs.push({ type: "choose", title: "", maxChoices: 1, options: "", allowWriteIn: false }); renderQs(); };
+  document.getElementById("addY").onclick = () => { sync(); qs.push({ type: "yesno", title: "" }); renderQs(); };
+  document.getElementById("gen").onclick = () => {
+    const n = Math.min(1000, parseInt(document.getElementById("genN").value) || 0);
+    if (n > 0) document.getElementById("units").value = Array.from({ length: n }, (_, i) => String(i + 1)).join("\n");
+  };
+  document.getElementById("save").onclick = async (ev) => {
+    sync();
+    const closes = document.getElementById("closes").value;
+    const body = {
+      community: document.getElementById("community").value, name: document.getElementById("name").value,
+      closesAt: closes ? new Date(closes).toISOString() : "",
+      weighted: document.getElementById("weighted").checked,
+      quorumPct: document.getElementById("qp").value, quorumBasis: document.getElementById("qb").value,
+      allowProxies: document.getElementById("proxies").checked, hideResultsUntilClosed: document.getElementById("sealed").checked,
+      units: document.getElementById("units").value,
+      questions: qs.map((q) => ({ ...q, options: q.type === "choose" ? String(q.options).split("\n") : undefined })),
+    };
+    ev.target.disabled = true;
+    try { const r = await adminCall("POST", "admin/elections", body); adminTab = "voters"; go("admin/e/" + r.id); }
+    catch (e) { ev.target.disabled = false; document.getElementById("err").innerHTML = errBox(e.message); }
+  };
+}
+
+route();
+</script>
+<script>
+fetch("api/settings").then((r) => r.json()).then((s) => {
+  if (!s.demo || !s.demo.banner) return;
+  const d = document.createElement("div");
+  d.setAttribute("role", "note");
+  d.style.cssText = "background:" + s.colors.accent + ";color:#1b1300;text-align:center;padding:6px 12px;font:14px Inter,system-ui,sans-serif";
+  d.textContent = "Demo: " + s.demo.banner + " Manager PIN " + s.demo.votePin + ".";
+  document.body.prepend(d);
+}).catch(() => {});
+</script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+{
+  "id": "demo",
+  "name": "Cedar Hollow HOA (Demo)",
+  "shortName": "Cedar Hollow",
+  "tagline": "Resident services for a made-up demo community",
+  "domain": "novaframerealty.com",
+  "timeZone": "America/Chicago",
+  "logo": {
+    "text": "CH",
+    "image": ""
+  },
+  "colors": {
+    "primary": "#1f4d3a",
+    "accent": "#d98e04",
+    "background": "#f5f7f4",
+    "text": "#14251d"
+  },
+  "font": "Outfit",
+  "management": {
+    "company": "Demo Community Management (made up)",
+    "phone": "(214) 555-0199",
+    "email": "manager@example.com",
+    "address": "100 Example Street, Sample City, TX 75000",
+    "officeHours": "Mon to Fri, 9 AM to 5 PM",
+    "emergencyNote": "For fire, gas smell, flooding or anyone in danger, call 911 first."
+  },
+  "data": {
+    "adapter": "mock"
+  },
+  "rules": {
+    "petsPerUnit": 2,
+    "dogMaxLb": 40,
+    "restrictedBreeds": [
+      "wolf hybrid"
+    ],
+    "vehiclesPerUnit": 2,
+    "visitorParkingHours": 72,
+    "leasingNoticeDays": 14,
+    "rulesConfirmed": false
+  },
+  "election": {
+    "quorumBasis": "share",
+    "quorumPct": 40,
+    "noticeDays": 30,
+    "proxiesAllowed": true,
+    "onlineVoting": true
+  },
+  "chatbot": {
+    "name": "Ask Cedar Hollow",
+    "greeting": "Hi! I'm the Cedar Hollow helper. Ask me about rules, or let me send a request for you.",
+    "faq": [
+      {
+        "q": "When is trash pickup?",
+        "keywords": [
+          "trash",
+          "garbage",
+          "recycling"
+        ],
+        "a": "Trash goes out Monday and Thursday mornings. Recycling is Thursday. (Demo answer.)"
+      },
+      {
+        "q": "When does the pool open?",
+        "keywords": [
+          "pool",
+          "swim"
+        ],
+        "a": "The pool is open May through September, 8 AM to 9 PM. (Demo answer.)",
+        "actions": [
+          "contact"
+        ]
+      }
+    ],
+    "ai": {
+      "enabled": false,
+      "model": "claude-haiku-5-5"
+    }
+  },
+  "notifications": {
+    "mode": "outbox",
+    "from": "",
+    "incidentRecipients": [
+      "manager@example.com"
+    ],
+    "workOrderCc": []
+  },
+  "vote": {
+    "samples": true,
+    "demoElection": true
+  },
+  "credit": {
+    "text": "Website by Nova Frame Realty",
+    "url": "https://novaframerealty.com"
+  },
+  "portfolio": {
+    "show": true
+  },
+  "demo": {
+    "banner": "Demo with made-up data. Nothing you type here is real, and no email or text is sent.",
+    "staffKey": "demo-staff",
+    "votePin": "2468"
+  }
+}

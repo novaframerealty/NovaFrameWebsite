@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resident services</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/suite.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#/"><span class="badge" id="logo">HOA</span><span id="cname">Resident services</span></a>
+    <nav><a href="#/request">Request</a><a href="#/track">Check status</a><a href="staff.html" class="ghost">Staff</a></nav>
+  </div>
+</header>
+<main class="wrap" id="app" tabindex="-1"><p class="muted">Loading…</p></main>
+<footer class="foot wrap"><span id="mgmt"></span><a id="credit" href="https://novaframerealty.com" rel="noopener">Website by Nova Frame Realty</a></footer>
+
+<button class="chatbtn" id="chatbtn" aria-expanded="false" aria-controls="chat"><span aria-hidden="true">💬</span> <span id="chatname">Ask us</span></button>
+<section class="chat" id="chat" hidden aria-label="Chat helper">
+  <div class="chathead"><b id="chattitle">Ask us</b><button class="x" id="chatclose" aria-label="Close chat">×</button></div>
+  <div class="chatlog" id="chatlog" aria-live="polite"></div>
+  <form class="chatform" id="chatform"><label class="sr" for="chatin">Your question</label><input id="chatin" autocomplete="off" placeholder="Ask a question"><button>Send</button></form>
+</section>
+
+<script type="module">
+import { api, esc, field, errorTo, applyBrand, formData, clearErrors } from "./assets/suite.js";
+const $app = document.getElementById("app");
+let S = null;
+
+const cats = { maintenance: "Maintenance", move_in_out: "Move in or out", parking_vehicle: "Parking or vehicle", general: "General" };
+const pages = {
+  "": () => `
+    <section class="hero"><h1>${esc(S.name)}</h1><p>${esc(S.tagline || "Resident services")}</p>
+      <div class="row"><a class="btn primary" href="#/request">Send a request</a><a class="btn" href="#/track">Check a request</a></div></section>
+    <section class="cards">
+      <a class="card" href="#/household"><h2>Register your household</h2><p>Who lives here, cars and pets. Checked against the community rules.</p></a>
+      <a class="card" href="#/incident"><h2>Report an incident</h2><p>A car parked wrong, a visitor past ${esc(S.rules.visitorParkingHours)} hours, noise.</p></a>
+      <a class="card" href="#/request"><h2>Maintenance and other requests</h2><p>You get a tracking code to check progress.</p></a>
+      <a class="card" href="vote.html"><h2>Elections and proxies</h2><p>Use the code from your meeting notice.</p></a>
+    </section>${S.demo ? `
+    <section class="tryit"><h2>Try the staff side of the demo</h2><ul>
+      <li><a href="staff.html">Main Dashboard</a> with requests, incidents, households, vendor work orders and the election check-in board. Staff key: <b>${esc(S.demo.staffKey)}</b></li>
+      <li><a href="vote.html">NovaBallot</a> voting site. Sample voter codes are on its first page. Manager PIN: <b>${esc(S.demo.votePin)}</b></li>
+      <li>Ask the chat helper in the corner about pets, parking, trash or the pool.</li>
+    </ul></section>` : ""}`,
+  request: () => `
+    <h1>Send a request</h1>
+    <p class="note">${esc(S.management.emergencyNote)}</p>
+    <form id="f" class="form" novalidate>
+      ${field("unit", "Unit number", { required: true, autocomplete: "address-line2" })}
+      ${field("name", "Your name", { required: true, autocomplete: "name" })}
+      ${field("email", "Email", { type: "email", required: true, autocomplete: "email" })}
+      ${field("phone", "Phone (optional)", { type: "tel", autocomplete: "tel" })}
+      ${field("category", "Kind of request", { select: S.requests.categories.map((c) => [c, cats[c] || c]) })}
+      ${field("urgency", "How soon", { select: [["normal", "Normal"], ["urgent", "Urgent: water, fire, no heat or safety"], ["whenever", "Whenever"]] })}
+      ${field("description", "What's going on?", { textarea: true, required: true })}
+      <button class="btn primary">Send request</button><div class="msg" id="msg" role="status"></div>
+    </form>`,
+  track: () => `
+    <h1>Check a request</h1>
+    <form id="f" class="form" novalidate>${field("code", "Tracking code", { required: true, placeholder: "ABC-123-XYZ" })}<button class="btn primary">Check</button><div class="msg" id="msg" role="status"></div></form>`,
+  household: () => `
+    <h1>Register your household</h1>
+    <p class="muted">Rules: up to ${S.rules.petsPerUnit} pets, dogs ${S.rules.dogMaxLb} lb or under, up to ${S.rules.vehiclesPerUnit} cars.${S.rules.rulesConfirmed ? "" : " (Sample rules.)"}</p>
+    <form id="f" class="form" novalidate>
+      ${field("unit", "Unit number", { required: true })}
+      ${field("resident_type", "I'm the", { select: [["owner", "Owner"], ["tenant", "Tenant"]] })}
+      ${field("contact_name", "Your name", { required: true })}
+      ${field("email", "Email", { type: "email", required: true })}
+      ${field("phone", "Phone (optional)", { type: "tel" })}
+      <div class="two">${field("adults", "Adults", { type: "number", value: "1", min: 1 })}${field("children", "Children", { type: "number", value: "0", min: 0 })}</div>
+      <fieldset><legend>Cars</legend><div id="cars"></div><button type="button" class="btn" id="addcar">Add a car</button></fieldset>
+      <fieldset><legend>Pets</legend><div id="pets"></div><button type="button" class="btn" id="addpet">Add a pet</button></fieldset>
+      <button class="btn primary">Register</button><div class="msg" id="msg" role="status"></div>
+    </form>`,
+  incident: () => `
+    <h1>Report an incident</h1>
+    <form id="f" class="form" novalidate>
+      ${field("type", "What happened", { select: [["parking_violation", "Car parked wrong"], ["visitor_over_limit", `Visitor car past ${S.rules.visitorParkingHours} hours`], ["noise", "Noise"], ["other", "Something else"]] })}
+      ${field("plate", "License plate", {})}
+      ${field("vehicle", "Car (color, make, model)", {})}
+      ${field("arrived_at", "When the visitor car arrived", { type: "datetime-local" })}
+      ${field("location", "Where (space, building, area)", {})}
+      ${field("unit", "Unit involved, if known", {})}
+      ${field("description", "Details", { textarea: true })}
+      ${field("reported_by", "Your name (optional)", {})}
+      ${field("contact", "Your email or phone (optional)", {})}
+      <button class="btn primary">Send report</button><div class="msg" id="msg" role="status"></div>
+    </form>`,
+};
+
+function carRow(i) { return `<div class="sub" data-car="${i}"><div class="two">${field(`vehicles.${i}.plate`, "Plate", {})}${field(`vehicles.${i}.color`, "Color", {})}</div><div class="two">${field(`vehicles.${i}.make`, "Make", {})}${field(`vehicles.${i}.model`, "Model", {})}</div></div>`; }
+function petRow(i) { return `<div class="sub" data-pet="${i}"><div class="two">${field(`pets.${i}.type`, "Type", { select: [["dog", "Dog"], ["cat", "Cat"], ["bird", "Bird"], ["fish", "Fish"], ["other", "Other"]] })}${field(`pets.${i}.name`, "Name", {})}</div><div class="two">${field(`pets.${i}.breed`, "Breed", {})}${field(`pets.${i}.weight_lb`, "Weight (lb)", { type: "number", min: 0 })}</div></div>`; }
+
+async function submit(path, body, ok) {
+  const msg = document.getElementById("msg");
+  clearErrors($app); msg.textContent = "Sending…"; msg.className = "msg";
+  try { const r = await api("POST", path, body); msg.innerHTML = ok(r); msg.className = "msg good"; return r; }
+  catch (e) { msg.textContent = ""; errorTo($app, e, msg); }
+}
+
+function wire(page) {
+  const f = document.getElementById("f");
+  if (!f) return;
+  if (page === "household") {
+    let c = 0, p = 0;
+    document.getElementById("addcar").onclick = () => document.getElementById("cars").insertAdjacentHTML("beforeend", carRow(c++));
+    document.getElementById("addpet").onclick = () => document.getElementById("pets").insertAdjacentHTML("beforeend", petRow(p++));
+  }
+  if (page === "incident") {
+    const t = f.elements.type, show = () => { f.querySelector('[data-f="arrived_at"]').hidden = t.value !== "visitor_over_limit"; };
+    t.onchange = show; show();
+  }
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const d = formData(f);
+    if (page === "request") await submit("requests", d, (r) => `Sent. Your tracking code is <b>${esc(r.id)}</b>.${r.emergency ? `<br><b>${esc(r.emergencyNote)}</b>` : r.urgency === "urgent" ? " We marked it urgent." : ""}`);
+    if (page === "track") {
+      clearErrors($app);
+      try { const r = await api("GET", "requests/track/" + encodeURIComponent(d.code)); document.getElementById("msg").innerHTML = `<b>${esc(r.id)}</b>: ${esc(r.status.replace("_", " "))} (${esc(cats[r.category] || r.category)})`; document.getElementById("msg").className = "msg good"; }
+      catch (e) { errorTo($app, e, document.getElementById("msg")); }
+    }
+    if (page === "household") {
+      d.vehicles = (d.vehicles || []).filter((v) => v && Object.values(v).some(Boolean));
+      d.pets = (d.pets || []).filter((x) => x && (x.name || x.breed || x.weight_lb || x.type !== "dog"));
+      await submit("households", d, (r) => r.status === "approved" ? "Registered. Thank you!" : `Received. The board will review it:<ul>${r.reasons.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`);
+    }
+    if (page === "incident") {
+      if (d.arrived_at) d.arrived_at = new Date(d.arrived_at).toISOString();
+      await submit("incidents", d, (r) => r.over_limit ? `Reported. That car has been parked about ${r.hours_parked} hours, past the ${r.limitHours}-hour limit.` : "Reported. Thank you.");
+    }
+  };
+}
+
+function route() {
+  const page = location.hash.replace(/^#\/?/, "");
+  $app.innerHTML = (pages[page] || pages[""])();
+  wire(page);
+  $app.focus({ preventScroll: true });
+}
+
+// ---- chat ----
+const log = document.getElementById("chatlog");
+function say(who, html, actions = []) {
+  log.insertAdjacentHTML("beforeend", `<div class="m ${who}">${html}${actions.length ? `<div class="acts">${actions.map((a) => `<button data-act="${esc(a.id)}">${esc(a.label)}</button>`).join("")}</div>` : ""}</div>`);
+  log.scrollTop = log.scrollHeight;
+}
+const go = { request: "#/request", household: "#/household", incident: "#/incident", track: "#/track", vote: "vote.html" };
+log.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  if (b.dataset.act === "contact") {
+    say("bot", `<form class="lead" novalidate>${field("lead_name", "Your name", {})}${field("lead_contact", "Email or phone", {})}${field("lead_message", "Message", { textarea: true })}<button class="btn primary">Send to management</button><div class="msg" role="status"></div></form>`);
+    const f = log.querySelector("form.lead:last-of-type");
+    f.onsubmit = async (ev) => {
+      ev.preventDefault(); const d = formData(f); const msg = f.querySelector(".msg"); clearErrors(f);
+      try { await api("POST", "chat/message", { name: d.lead_name, contact: d.lead_contact, message: d.lead_message }); msg.textContent = "Sent. Management will get back to you."; msg.className = "msg good"; }
+      catch (er) { if (er.field) er.field = "lead_" + er.field; errorTo(f, er, msg); }
+    };
+    return;
+  }
+  const to = go[b.dataset.act]; if (to) location.href = to;
+});
+document.getElementById("chatform").onsubmit = async (e) => {
+  e.preventDefault();
+  const i = document.getElementById("chatin"); const q = i.value.trim(); if (!q) return; i.value = "";
+  say("me", esc(q));
+  try { const r = await api("POST", "chat", { message: q }); say("bot", esc(r.reply), r.actions); }
+  catch (er) { say("bot", esc(er.message)); }
+};
+const chat = document.getElementById("chat"), btn = document.getElementById("chatbtn");
+const toggle = (open) => { chat.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) document.getElementById("chatin").focus(); };
+btn.onclick = () => toggle(chat.hidden);
+document.getElementById("chatclose").onclick = () => toggle(false);
+
+S = await api("GET", "settings");
+applyBrand(S);
+document.getElementById("chatname").textContent = S.chatbot.name;
+document.getElementById("chattitle").textContent = S.chatbot.name;
+say("bot", esc(S.chatbot.greeting), [{ id: "request", label: "Send a request" }, { id: "household", label: "Register your household" }, { id: "incident", label: "Report an incident" }, { id: "track", label: "Check a request" }]);
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>

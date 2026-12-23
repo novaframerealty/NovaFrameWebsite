@@ -2,6 +2,17 @@
   command = "npm run build"
   publish = "dist"
 
+# HOA demo (made-up data): static pages in public/demo, API in netlify/functions/hoa-demo.mjs
+[[redirects]]
+  from = "/demo"
+  to = "/demo/"
+  status = 301
+
+[[headers]]
+  for = "/demo/staff.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

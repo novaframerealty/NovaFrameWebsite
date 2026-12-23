@@ -138,6 +138,9 @@ export default function NavBar() {
           <NavLink to="/software" className={linkClass}>
             Software
           </NavLink>
+          <a href="/demo/" className="block px-3 py-2 rounded hover:bg-primary/10 text-gray-700 dark:text-gray-200">
+            HOA demo
+          </a>
           <NavLink to="/about" className={linkClass}>
             About
           </NavLink>
@@ -186,6 +189,9 @@ export default function NavBar() {
           <NavLink to="/software" className={linkClass} onClick={closeAll}>
             Software
           </NavLink>
+          <a href="/demo/" className="block px-3 py-2 rounded hover:bg-primary/10 text-gray-700 dark:text-gray-200">
+            HOA demo
+          </a>
           <NavLink to="/about" className={linkClass} onClick={closeAll}>
             About
           </NavLink>
