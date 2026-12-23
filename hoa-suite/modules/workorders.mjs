@@ -28,8 +28,9 @@ export function createWorkOrders(tables, { settings, outbox, clock }) {
       const wo = { id: newId("wo"), created_at: nowIso(clock), updated_at: nowIso(clock), source_type, source_id: source ? source.id : "", vendor_id: vendor.id, title, details: clean(body.details, 3000) || (source && source.description) || "", due_date: due, status: "assigned", notes: "" };
       await tables.insert("WorkOrders", wo);
       if (source) await tables.update(source_type === "incident" ? "Incidents" : "Requests", source.id, source_type === "incident" ? { work_order_id: wo.id, status: "assigned", updated_at: nowIso(clock) } : { work_order_id: wo.id, status: "in_progress", updated_at: nowIso(clock) });
-      await outbox.send({ to: vendor.email, subject: `${settings.name}: work order ${wo.id}${due ? " due " + due : ""}`, body: `${wo.title}\n\n${wo.details}`, related: wo.id });
-      for (const cc of settings.notifications.workOrderCc) await outbox.send({ to: cc, subject: `Copy: work order ${wo.id} to ${vendor.name}`, body: wo.title, related: wo.id });
+      await outbox.notify({ email: vendor.email, phone: vendor.phone, subject: `${settings.name}: work order ${wo.id}${due ? " due " + due : ""}`, body: `${wo.title}\n\n${wo.details}`,
+        text: `${settings.shortName || settings.name} work order ${wo.id}: ${wo.title}${due ? ", due " + due : ""}`, related: wo.id, reason: "Staff sent a work order: email and text to the vendor" });
+      for (const cc of settings.notifications.workOrderCc) await outbox.send({ to: cc, subject: `Copy: work order ${wo.id} to ${vendor.name}`, body: wo.title, related: wo.id, reason: "Staff sent a work order: copy to staff" });
       return wo;
     },
     list: () => tables.list("WorkOrders"),
@@ -40,7 +41,9 @@ export function createWorkOrders(tables, { settings, outbox, clock }) {
       const notes = clean(note, 500) ? (wo.notes ? wo.notes + "\n" : "") + `${nowIso(clock).slice(0, 10)}: ${clean(note, 500)}` : wo.notes;
       const next = await tables.update("WorkOrders", id, { status, notes, updated_at: nowIso(clock) });
       if (status === "done" && wo.source_type !== "other") {
-        await tables.update(wo.source_type === "incident" ? "Incidents" : "Requests", wo.source_id, { status: wo.source_type === "incident" ? "closed" : "done", updated_at: nowIso(clock) });
+        const src = await tables.update(wo.source_type === "incident" ? "Incidents" : "Requests", wo.source_id, { status: wo.source_type === "incident" ? "closed" : "done", updated_at: nowIso(clock) });
+        if (wo.source_type === "request" && src) await outbox.notify({ email: src.email, phone: src.phone, subject: `${settings.name}: request ${src.id} is done`, body: `The work on your request ${src.id} is finished.`,
+          text: `${settings.shortName || settings.name}: your request ${src.id} is done.`, related: src.id, reason: "Vendor work marked done: update to the resident" });
       }
       return next;
     },

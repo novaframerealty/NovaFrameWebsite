@@ -4,6 +4,7 @@ import { settingsFrom } from "../../hoa-suite/lib/settings.mjs";
 import demoSettings from "../../hoa-suite/clients/demo/settings.json" with { type: "json" };
 import { createApp, fileHeaders } from "../../hoa-suite/server/app.mjs";
 import { demoSeed } from "../../hoa-suite/clients/demo/seed.mjs";
+import { readRequest, toResponse } from "../../hoa-suite/lib/http.mjs";
 
 let app = null;
 function getApp() {
@@ -17,22 +18,24 @@ function getApp() {
     del: (k) => votes.delete(k),
     async list(prefix) { const { blobs } = await votes.list({ prefix }); return blobs.map((b) => b.key); },
   };
-  // The demo never sends email or texts and never uses a client's data file.
-  const env = { DATA_ADAPTER: "blobs", SEND_MODE: "outbox" };
+  // The demo never uses a client's data file. It sends real texts and emails only when SEND_MODE=live is set
+  // in Netlify, and then only to the test contact (TEST_CONTACT_EMAIL, TEST_CONTACT_PHONE), at most SEND_DAILY_LIMIT a day.
+  const p = process.env;
+  const live = p.SEND_MODE === "live" && !!(p.TEST_CONTACT_EMAIL || p.TEST_CONTACT_PHONE);
+  const env = {
+    DATA_ADAPTER: "blobs", SEND_MODE: live ? "live" : "outbox", TEST_CONTACT_ONLY: "yes",
+    TEST_CONTACT_EMAIL: p.TEST_CONTACT_EMAIL || "", TEST_CONTACT_PHONE: p.TEST_CONTACT_PHONE || "", SEND_DAILY_LIMIT: p.SEND_DAILY_LIMIT || "30",
+    RESEND_API_KEY: p.RESEND_API_KEY || "", EMAIL_FROM: p.EMAIL_FROM || "", EMAIL_REPLY_TO: p.EMAIL_REPLY_TO || "", RESEND_WEBHOOK_SECRET: p.RESEND_WEBHOOK_SECRET || "",
+    TWILIO_ACCOUNT_SID: p.TWILIO_ACCOUNT_SID || "", TWILIO_AUTH_TOKEN: p.TWILIO_AUTH_TOKEN || "", TWILIO_FROM: p.TWILIO_FROM || "",
+  };
   app = createApp({ settings, env, blobStore: data, voteStore, mockSeed: demoSeed() });
   return app;
 }
 
 export default async (req) => {
   const a = getApp();
-  const url = new URL(req.url);
-  let body = {};
-  if (req.method === "POST") { try { body = await req.json(); } catch { body = {}; } }
-  const headers = { "x-staff-key": req.headers.get("x-staff-key") || "", "x-admin-pin": req.headers.get("x-admin-pin") || "" };
-  const out = await a.handle(req.method, url.pathname, body, headers);
-  if (out.file) return new Response(out.file.bytes, { status: 200, headers: fileHeaders(out.file) });
-  const { status, json } = out;
-  return new Response(JSON.stringify(json), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  const r = await readRequest(req, { publicUrl: process.env.PUBLIC_URL });
+  return toResponse(await a.handle(r.method, r.path, r.body, r.headers, r.raw), fileHeaders);
 };
 
 export const config = { path: "/demo/api/*" };

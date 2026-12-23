@@ -177,7 +177,7 @@ export const SCHEMA = {
   },
   Outbox: {
     key: "id",
-    about: "Every email or text the system would send. In test mode nothing leaves this tab. The system fills it.",
+    about: "Every email or text the system sends, and replies that come back. In test mode nothing leaves this tab. The system fills it.",
     cols: {
       id: ["s", "Message id.", "auto"],
       created_at: WHEN("When it was made."),
@@ -186,7 +186,7 @@ export const SCHEMA = {
       subject: ["s", "Subject line (email).", "text"],
       body: ["s", "Message text.", "text"],
       related: ["s", "What it's about (request, incident, work order id).", "text"],
-      status: ["s", "test = kept here only.", ["test", "queued", "sent", "failed"]],
+      status: ["s", "test = kept here only. reply = a text or email that came back.", ["test", "queued", "sent", "failed", "reply"]],
     },
   },
   ChatLeads: {

@@ -19,7 +19,7 @@ export function checkHousehold(rules, h) {
   return reasons;
 }
 
-export function createHouseholds(tables, { settings, owners, clock }) {
+export function createHouseholds(tables, { settings, owners, outbox, clock }) {
   return {
     async register(body) {
       const unit = await owners.find(body.unit);
@@ -51,12 +51,23 @@ export function createHouseholds(tables, { settings, owners, clock }) {
       h.review_reasons = reasons;
       h.status = reasons.length ? "board_review" : "approved";
       await tables.insert("Households", h);
+      if (outbox) {
+        const ok = h.status === "approved";
+        await outbox.notify({ email, phone, subject: `${settings.name}: household for unit ${h.unit} ${ok ? "registered" : "received"}`,
+          body: ok ? `Thanks, ${contact_name}. Your household for unit ${h.unit} is registered.` : `Thanks, ${contact_name}. We got your household for unit ${h.unit}. Staff will review it and let you know.`,
+          text: `${settings.shortName || settings.name}: household for unit ${h.unit} ${ok ? "registered" : "received, staff will review it"}.`, related: h.id, reason: "A resident registered a household: confirmation to the resident" });
+        if (!ok) await outbox.send({ to: settings.management.email, subject: `Household for unit ${h.unit} needs review`, body: reasons.join("\n"), related: h.id, reason: "Household needs review: email to management" });
+      }
       return { id: h.id, status: h.status, reasons, rulesAreSamples: !rules.rulesConfirmed };
     },
     list: () => tables.list("Households"),
     async setStatus(id, status) {
       oneOf(status, ["pending", "approved", "board_review", "rejected"], "status");
-      return tables.update("Households", id, { status });
+      const h = await tables.update("Households", id, { status });
+      if (outbox && h && (status === "approved" || status === "rejected")) await outbox.notify({ email: h.email, phone: h.phone, subject: `${settings.name}: household for unit ${h.unit} ${status}`,
+        body: status === "approved" ? `Your household for unit ${h.unit} is approved.` : `Your household for unit ${h.unit} wasn't approved. Contact management for details.`,
+        text: `${settings.shortName || settings.name}: household for unit ${h.unit} ${status}.`, related: h.id, reason: "Staff decided on a household: update to the resident" });
+      return h;
     },
   };
 }

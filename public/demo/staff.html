@@ -71,7 +71,7 @@ const views = {
   },
   async outbox() {
     const { items } = await api("GET", "outbox");
-    return `<p class="muted">Every email or text the system would send. Status "test" means it stayed here.</p>` + table(["When", "To", "Subject", "Status"], items.map((m) => [when(m.created_at), esc(m.to), esc(m.subject), pill(m.status)]));
+    return `<p class="muted">Every email or text the system sends, and replies that come back. Status "test" means it stayed here, "reply" means it came in.</p>` + table(["When", "Channel", "To or from", "Message", "Status"], items.slice().reverse().map((m) => [when(m.created_at), esc(m.channel), esc(m.to), esc(m.subject || String(m.body || "").slice(0, 140)), pill(m.status)]));
   },
   async owners() {
     const [{ items }, c] = await Promise.all([api("GET", "owners"), api("GET", "roster-check")]);

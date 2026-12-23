@@ -25,8 +25,10 @@ export function createRequests(tables, { settings, owners, outbox, clock }) {
       if (tri.urgent) urgency = "urgent";
       const r = { id: trackingCode(), created_at: nowIso(clock), updated_at: nowIso(clock), unit: unit.unit, name, email, phone, category, urgency, description, status: "received", work_order_id: "" };
       await tables.insert("Requests", r);
-      await outbox.send({ to: email, subject: `${settings.name}: we got your request ${r.id}`, body: `Hi ${name},\n\nWe got your request. Your tracking code is ${r.id}.\n${settings.management.company || settings.name}`, related: r.id });
-      if (settings.management.email) await outbox.send({ to: settings.management.email, subject: `New ${urgency} request ${r.id} from unit ${r.unit}`, body: description, related: r.id });
+      await outbox.notify({ email, phone, subject: `${settings.name}: we got your request ${r.id}`, body: `Hi ${name},\n\nWe got your request. Your tracking code is ${r.id}.\n${settings.management.company || settings.name}`,
+        text: `${settings.shortName || settings.name}: we got your request. Tracking code ${r.id}.`, related: r.id, reason: "A resident sent a request: confirmation to the resident" });
+      await outbox.notify({ email: settings.management.email, phone: urgency === "urgent" ? settings.management.phone : "", subject: `New ${urgency} request ${r.id} from unit ${r.unit}`, body: description,
+        text: `URGENT request ${r.id} from unit ${r.unit}: ${description.slice(0, 120)}`, related: r.id, reason: urgency === "urgent" ? "Urgent request: email and text to management" : "New request: email to management" });
       return { id: r.id, urgency, emergency: tri.emergency, emergencyNote: tri.emergency ? settings.management.emergencyNote : "" };
     },
     // Public tracking: status only, never personal details.
@@ -41,7 +43,8 @@ export function createRequests(tables, { settings, owners, outbox, clock }) {
     async setStatus(id, status) {
       oneOf(status, ["received", "in_progress", "done"], "status");
       const r = await tables.update("Requests", id, { status, updated_at: nowIso(clock) });
-      await outbox.send({ to: r.email, subject: `${settings.name}: request ${r.id} is ${status.replace("_", " ")}`, body: `Your request ${r.id} is now: ${status.replace("_", " ")}.`, related: r.id });
+      await outbox.notify({ email: r.email, phone: r.phone, subject: `${settings.name}: request ${r.id} is ${status.replace("_", " ")}`, body: `Your request ${r.id} is now: ${status.replace("_", " ")}.`,
+        text: `${settings.shortName || settings.name}: your request ${r.id} is now ${status.replace("_", " ")}.`, related: r.id, reason: "Staff changed a request's status: update to the resident" });
       return r;
     },
   };

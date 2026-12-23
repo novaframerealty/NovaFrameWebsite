@@ -12,6 +12,7 @@ import { createIncidents } from "../modules/incidents.mjs";
 import { createWorkOrders } from "../modules/workorders.mjs";
 import { createChatbot } from "../modules/chatbot.mjs";
 import { createCheckin } from "../modules/checkin.mjs";
+import { createInbound } from "../modules/inbound.mjs";
 import { createDocuments } from "../modules/documents.mjs";
 import { createFileStore } from "../lib/files/index.mjs";
 import { createApi as createVoteApi, electionFromRoster } from "../modules/novaballot/core.mjs";
@@ -21,7 +22,7 @@ function sameKey(a, b) {
   return x.length === y.length && x.length > 0 && timingSafeEqual(x, y);
 }
 
-export function createApp({ settings: base, env = process.env, fetch, mockSeed, mockFile, blobStore, voteStore, clock, dataSource } = {}) {
+export function createApp({ settings: base, env = process.env, fetch, mockSeed, mockFile, blobStore, voteStore, clock, dataSource, onOutbox } = {}) {
   const tables = dataSource || createDataSource(base, env, { fetch, mockSeed, mockFile, blobStore });
   const kind = tables.adapter.kind;
   const demoMode = !!base.demo && (kind === "mock" || kind === "blobs");
@@ -47,10 +48,11 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
     return settings;
   }
   function modules(s) {
-    const outbox = createOutbox(tables, s, env, { fetch, clock });
+    const outbox = createOutbox(tables, s, env, { fetch, clock, onSend: onOutbox });
     const owners = createOwners(tables);
     const ctx = { settings: s, owners, outbox, clock };
     const documents = createDocuments(tables, { files: files(), clock });
+    const chatbot = createChatbot({ settings: s, tables, outbox, documents, env, fetch, clock });
     return {
       documents,
       outbox, owners,
@@ -58,7 +60,8 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
       requests: createRequests(tables, ctx),
       incidents: createIncidents(tables, ctx),
       workorders: createWorkOrders(tables, ctx),
-      chatbot: createChatbot({ settings: s, tables, outbox, documents, env, fetch, clock }),
+      chatbot,
+      inbound: createInbound(tables, { settings: s, outbox, chatbot, env, fetch, clock }),
       checkin: createCheckin(tables, ctx),
     };
   }
@@ -80,7 +83,27 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
     return voteApi;
   }
 
-  async function route(method, path, body, headers) {
+  // After an online ballot or proxy, the unit's owner gets a receipt by email and text.
+  async function ballotNotice(s, M, kind, res, body) {
+    try {
+      const view = kind === "cast" ? (await vote(s).handle("POST", "/api/vote/lookup", { code: body.code }, {})) : res;
+      const v = view && view.status ? view.json : view;
+      if (!v || !v.unit) return;
+      const ct = await M.owners.contact(v.unit.label);
+      if (!ct) return;
+      const name = s.shortName || s.name;
+      if (kind === "cast") {
+        const rc = (res.receipts || []).map((x) => `unit ${x.unit}: ${x.receipt}`).join(", ");
+        await M.outbox.notify({ email: ct.email, phone: ct.phone, subject: `${name}: your ballot for unit ${v.unit.label} is in`, body: `Your ballot in ${v.election.name} was received. Receipt codes: ${rc}.`,
+          text: `${name}: ballot for unit ${v.unit.label} received. Receipt ${(res.receipts || [])[0]?.receipt || ""}`.trim(), related: v.election.id, reason: "An owner voted online: receipt to the owner" });
+      } else if (v.proxyGiven) {
+        await M.outbox.notify({ email: ct.email, phone: ct.phone, subject: `${name}: proxy for unit ${v.unit.label} recorded`, body: `Your proxy for ${v.election.name} was recorded. You can take it back until it's used.`,
+          text: `${name}: proxy for unit ${v.unit.label} recorded.`, related: v.election.id, reason: "An owner gave a proxy online: notice to the owner" });
+      }
+    } catch { /* a notice never blocks a vote */ }
+  }
+
+  async function route(method, path, body, headers, raw) {
     const s = await current();
     const p = path.replace(/^(?:.*?\/)?api(?:\/|$)/, "").split("/").filter(Boolean).map(decodeURIComponent);
     const [a, b, c, d] = p;
@@ -89,8 +112,13 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
 
     if (a === "vote") {
       const r = await vote(s).handle(method, "/api/" + p.slice(1).join("/"), body, { "x-admin-pin": headers["x-admin-pin"] || "" });
+      const ok = r.status ? r.status < 300 : true;
+      if (ok && method === "POST" && b === "vote" && (c === "cast" || c === "proxy")) await ballotNotice(s, M, c, r.status ? r.json : r, body);
       return r.status ? r : { status: 200, json: r };
     }
+    // Webhooks: Twilio text replies and Resend email replies. raw has the unparsed body and the URL called.
+    if (method === "POST" && a === "inbound" && b === "sms") return M.inbound.sms({ params: body, url: (raw && raw.url) || "", signature: headers["x-twilio-signature"] || "" });
+    if (method === "POST" && a === "inbound" && b === "email") return M.inbound.email({ rawBody: (raw && raw.body) || "", headers });
     if (method === "GET" && a === "health") return { ok: true, adapter: kind };
     if (method === "GET" && a === "settings") return publicSettings(s);
     if (method === "GET" && a === "units" && b === "check") return { ok: !!(await M.owners.find(c)) };
@@ -146,10 +174,12 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
   return {
     tables,
     settings: () => settings,
-    async handle(method, path, body = {}, headers = {}) {
+    // raw (optional): { body, url } for webhooks that need the exact request to check a signature.
+    async handle(method, path, body = {}, headers = {}, raw = null) {
       try {
-        const out = await route(method, path, body || {}, headers || {});
+        const out = await route(method, path, body || {}, headers || {}, raw);
         if (out && out.file && out.file.bytes) return { status: 200, file: out.file, json: null };
+        if (out && out.raw) return { status: out.status || 200, raw: out.raw, json: null };
         if (out && typeof out.status === "number" && out.json) return out;
         return { status: 200, json: out };
       } catch (e) {

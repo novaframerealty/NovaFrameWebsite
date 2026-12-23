@@ -32,9 +32,14 @@ export function createIncidents(tables, { settings, owners, outbox, clock }) {
         inc.over_limit = inc.hours_parked > settings.rules.visitorParkingHours;
       }
       await tables.insert("Incidents", inc);
+      const what = type.replace(/_/g, " ");
       for (const to of settings.notifications.incidentRecipients) {
-        await outbox.send({ to, subject: `${settings.name}: new incident ${inc.id} (${type.replace(/_/g, " ")})`, body: `${inc.location} ${inc.plate} ${inc.description}`.trim(), related: inc.id });
+        await outbox.send({ to, subject: `${settings.name}: new incident ${inc.id} (${what})`, body: `${inc.location} ${inc.plate} ${inc.description}`.trim(), related: inc.id, reason: "A resident reported an incident: email to management" });
       }
+      if (settings.management.phone) await outbox.send({ channel: "text", to: settings.management.phone, body: `New incident ${inc.id} (${what}) ${inc.location}`.trim(), related: inc.id, reason: "A resident reported an incident: text to management" });
+      const back = inc.contact.includes("@") ? { email: inc.contact } : inc.contact.replace(/\D/g, "").length >= 10 ? { phone: inc.contact } : null;
+      if (back) await outbox.notify({ ...back, subject: `${settings.name}: we got your report ${inc.id}`, body: `Thanks. We got your report ${inc.id} and management will look into it.`,
+        text: `${settings.shortName || settings.name}: we got your report ${inc.id}.`, related: inc.id, reason: "A resident reported an incident: confirmation to the reporter" });
       return { id: inc.id, over_limit: inc.over_limit, hours_parked: inc.hours_parked, limitHours: settings.rules.visitorParkingHours };
     },
     list: () => tables.list("Incidents"),
