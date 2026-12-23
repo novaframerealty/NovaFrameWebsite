@@ -28,7 +28,7 @@ function signin(msg = "") {
 }
 document.getElementById("signout").onclick = (e) => { e.preventDefault(); sessionStorage.removeItem("staffKey"); key = ""; signin(); };
 
-const TABS = [["overview", "Overview"], ["requests", "Requests"], ["incidents", "Incidents"], ["households", "Households"], ["workorders", "Work orders"], ["checkin", "Check-in board"], ["messages", "Messages"], ["outbox", "Outbox"], ["owners", "Owners"]];
+const TABS = [["overview", "Overview"], ["requests", "Requests"], ["incidents", "Incidents"], ["households", "Households"], ["workorders", "Work orders"], ["checkin", "Check-in board"], ["documents", "Documents"], ["messages", "Messages"], ["outbox", "Outbox"], ["owners", "Owners"]];
 const status = { requests: ["received", "in_progress", "done"], incidents: ["open", "assigned", "closed"], households: ["pending", "approved", "board_review", "rejected"], messages: ["new", "contacted", "closed"] };
 const sel = (kind, id, cur) => `<select data-status="${kind}" data-id="${esc(id)}" aria-label="Status">${status[kind].map((s) => `<option${s === cur ? " selected" : ""}>${s}</option>`).join("")}</select>`;
 const woBtn = (type, row) => row.work_order_id ? esc(row.work_order_id) : `<button data-wo="${type}" data-id="${esc(row.id)}">Make work order</button>`;
@@ -57,6 +57,14 @@ const views = {
     const next = { assigned: ["in_progress", "done", "cancelled"], in_progress: ["done", "cancelled"], open: ["assigned", "cancelled"] };
     return table(["Id", "Vendor", "Title", "Due", "Status", "Notes", "Move to"], items.map((w) => [esc(w.id), esc((vendors.find((v) => v.id === w.vendor_id) || {}).name || w.vendor_id), esc(w.title), esc(w.due_date), pill(w.status), esc(w.notes).replace(/\n/g, "<br>"), (next[w.status] || []).map((s) => `<button data-wostatus="${s}" data-id="${esc(w.id)}">${s.replace("_", " ")}</button>`).join(" ")]));
   },
+  async documents() {
+    const { items } = await api("GET", "documents");
+    const rows = items.map((d) => [esc(d.title), esc(d.type), esc(d.effective_date), esc(d.version), pill(d.status),
+      d.status === "current" ? `<select data-vis="${esc(d.id)}" aria-label="Who can see it">${["residents", "staff"].map((v) => `<option${v === d.visibility ? " selected" : ""}>${v}</option>`).join("")}</select>` : esc(d.visibility),
+      `${d.textLength ? d.textLength + " characters of text" : "no text (chatbot can't use it)"}`,
+      `<a href="#" data-docfile="${esc(d.id)}">Open</a>${d.status === "current" ? ` <button data-docreplace="${esc(d.id)}" data-title="${esc(d.title)}">New version</button>` : ""}`]);
+    return `<details id="docadd"><summary class="btn">Add a document</summary>${docForm()}</details>` + table(["Title", "Type", "Effective", "Version", "Status", "Who can see it", "Text for chatbot", ""], rows);
+  },
   async messages() {
     const { items } = await api("GET", "messages");
     return table(["When", "Name", "Contact", "Message", "Status"], items.map((m) => [when(m.created_at), esc(m.name), esc(m.contact), esc(m.message), sel("messages", m.id, m.status)]));
@@ -79,6 +87,30 @@ const views = {
       <div class="grid10" style="margin-top:12px">${st.units.map((u) => `<button class="cell ${u.status}" data-unit="${esc(u.unit)}" aria-label="Unit ${esc(u.unit)}, ${u.status}">${esc(u.unit)}</button>`).join("")}</div>`;
   },
 };
+function docForm(replaceId = "", title = "") {
+  const types = ["rules", "declaration", "bylaws", "policy", "architectural", "budget", "minutes", "form", "other"];
+  return `<form class="form docform" data-replace="${esc(replaceId)}">
+    ${replaceId ? `<p><b>New version of ${esc(title)}</b>. The current one is kept as superseded.</p>` : `<div class="fld" data-f="title"><label>Title</label><input name="title" required><div class="ferr"></div></div>
+    <div class="two"><div class="fld"><label>Type</label><select name="type">${types.map((t) => `<option>${t}</option>`).join("")}</select></div>
+    <div class="fld"><label>Who can see it</label><select name="visibility"><option>residents</option><option>staff</option></select></div></div>`}
+    <div class="two"><div class="fld" data-f="effective_date"><label>Effective date</label><input name="effective_date" type="date"><div class="ferr"></div></div><div class="fld"><label>Version</label><input name="version"></div></div>
+    <div class="fld" data-f="file"><label>File (PDF, Word, text or image, up to 4 MB)</label><input name="file" type="file" accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"><div class="ferr"></div></div>
+    <div class="fld"><label>Text for the chatbot (paste the document's text; keep headings like Section 3. Pets)</label><textarea name="text" rows="6"></textarea></div>
+    <button class="btn primary">${replaceId ? "Save new version" : "Add document"}</button><div class="msg"></div></form>`;
+}
+const readFile = (file) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = no; r.readAsDataURL(file); });
+const MIME = { pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", txt: "text/plain", md: "text/markdown", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg" };
+$app.addEventListener("submit", async (e) => {
+  const f = e.target.closest(".docform"); if (!f) return;
+  e.preventDefault();
+  const q = (n) => f.querySelector(`[name="${n}"]`);
+  const body = { effective_date: q("effective_date").value, version: q("version").value, text: q("text").value };
+  if (q("title")) Object.assign(body, { title: q("title").value, type: q("type").value, visibility: q("visibility").value });
+  const file = q("file").files && q("file").files[0];
+  if (file) body.file = { name: file.name, mime: file.type || MIME[(file.name.split(".").pop() || "").toLowerCase()] || "", base64: await readFile(file) };
+  try { await api("POST", f.dataset.replace ? `documents/${encodeURIComponent(f.dataset.replace)}/replace` : "documents", body); show("documents"); }
+  catch (er) { const box = er.field && f.querySelector(`[data-f="${er.field}"] .ferr`); if (box) box.textContent = er.message; else f.querySelector(".msg").textContent = er.message; }
+});
 function table(h, rows) { return rows.length ? `<div class="tablewrap"><table><thead><tr>${h.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<p class="muted">Nothing here yet.</p>`; }
 
 let cur = "overview";
@@ -95,6 +127,7 @@ $app.addEventListener("click", async (e) => {
   try {
     if (t.dataset.tab) return show(t.dataset.tab);
     if (t.id === "resetdemo") { if (!confirm("Put the demo back to its starting data?")) return; await api("POST", "reset-demo"); return show("overview"); }
+    if (t.dataset.docreplace) { t.closest("td").innerHTML = docForm(t.dataset.docreplace, t.dataset.title); return; }
     if (t.dataset.pen) { sessionStorage.setItem("pen", t.dataset.pen); return show("checkin"); }
     if (t.dataset.unit) { await api("POST", "checkin", { election: document.getElementById("el").value, unit: t.dataset.unit, as: sessionStorage.getItem("pen") || "ballot" }); return show("checkin"); }
     if (t.dataset.wostatus) { const note = t.dataset.wostatus === "done" ? prompt("Note for the record (optional)") || "" : ""; await api("POST", `workorders/${encodeURIComponent(t.dataset.id)}/status`, { status: t.dataset.wostatus, note }); return show("workorders"); }
@@ -109,7 +142,16 @@ $app.addEventListener("click", async (e) => {
     }
   } catch (er) { flash(er.message, true); }
 });
+$app.addEventListener("click", async (e) => {
+  const a = e.target.closest("[data-docfile]"); if (!a) return;
+  e.preventDefault();
+  const res = await fetch(`api/staff/documents/${encodeURIComponent(a.dataset.docfile)}/file`, { headers: { "x-staff-key": key } });
+  if (!res.ok) return flash("Couldn't open that document.", true);
+  window.open(URL.createObjectURL(await res.blob()), "_blank", "noopener");
+});
 $app.addEventListener("change", async (e) => {
+  const v = e.target.closest("[data-vis]");
+  if (v) { try { await api("POST", `documents/${encodeURIComponent(v.dataset.vis)}/visibility`, { visibility: v.value }); flash("Saved."); } catch (er) { flash(er.message, true); } return; }
   const s = e.target.closest("[data-status]");
   if (s) { try { await api("POST", `${s.dataset.status}/${encodeURIComponent(s.dataset.id)}/status`, { status: s.value }); flash("Saved."); } catch (er) { flash(er.message, true); } }
   if (e.target.id === "el") { sessionStorage.setItem("election", e.target.value.trim()); show("checkin"); }

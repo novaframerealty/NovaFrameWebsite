@@ -12,6 +12,8 @@ import { createIncidents } from "../modules/incidents.mjs";
 import { createWorkOrders } from "../modules/workorders.mjs";
 import { createChatbot } from "../modules/chatbot.mjs";
 import { createCheckin } from "../modules/checkin.mjs";
+import { createDocuments } from "../modules/documents.mjs";
+import { createFileStore } from "../lib/files/index.mjs";
 import { createApi as createVoteApi, electionFromRoster } from "../modules/novaballot/core.mjs";
 
 function sameKey(a, b) {
@@ -26,6 +28,13 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
   const staffKey = env.STAFF_KEY || (demoMode || kind === "mock" ? "demo-staff" : "");
   const votePin = env.VOTE_ADMIN_PIN || (demoMode || kind === "mock" ? "2468" : randomBytes(16).toString("hex"));
   let settings = base, settingsAt = 0, settingsErrors = [];
+  let fileStore = null;
+  function files() {
+    if (fileStore) return fileStore;
+    try { fileStore = createFileStore(base, env, { fetch, blobStore }); }
+    catch (e) { fileStore = { kind: "missing", put: async () => { throw e; }, get: async () => null }; }
+    return fileStore;
+  }
 
   async function current() {
     if (Date.now() - settingsAt < 60_000) return settings;
@@ -41,13 +50,15 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
     const outbox = createOutbox(tables, s, env, { fetch, clock });
     const owners = createOwners(tables);
     const ctx = { settings: s, owners, outbox, clock };
+    const documents = createDocuments(tables, { files: files(), clock });
     return {
+      documents,
       outbox, owners,
       households: createHouseholds(tables, ctx),
       requests: createRequests(tables, ctx),
       incidents: createIncidents(tables, ctx),
       workorders: createWorkOrders(tables, ctx),
-      chatbot: createChatbot({ settings: s, tables, outbox, env, fetch, clock }),
+      chatbot: createChatbot({ settings: s, tables, outbox, documents, env, fetch, clock }),
       checkin: createCheckin(tables, ctx),
     };
   }
@@ -89,6 +100,8 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
     if (method === "POST" && a === "requests") return M.requests.submit(body);
     if (method === "GET" && a === "requests" && b === "track") return M.requests.track(c);
     if (method === "POST" && a === "incidents") return M.incidents.report(body);
+    if (method === "GET" && a === "documents" && !b) return { items: await M.documents.listPublic() };
+    if (method === "GET" && a === "documents" && b && c === "file") return { file: await M.documents.download(b) };
 
     if (a === "staff") {
       if (!staffKey) throw new HttpError(503, "Staff sign-in isn't set up. Set STAFF_KEY in the environment.");
@@ -105,6 +118,11 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
       const lists = { requests: () => M.requests.list(), incidents: () => M.incidents.list(), households: () => M.households.list(), workorders: () => M.workorders.list(), vendors: () => M.workorders.vendors(), outbox: () => M.outbox.list(), messages: () => tables.list("ChatLeads"), owners: () => M.owners.all() };
       if (method === "GET" && lists[b] && !c) return { items: (await lists[b]()).sort((x, y) => String(y.created_at || "").localeCompare(String(x.created_at || ""))) };
       if (method === "GET" && b === "roster-check") return M.owners.check();
+      if (method === "GET" && b === "documents" && !c) return { items: (await M.documents.listAll()).map((d) => ({ ...d, text: undefined, textLength: (d.text || "").length })) };
+      if (method === "GET" && b === "documents" && c && d === "file") return { file: await M.documents.download(c, { staff: true }) };
+      if (method === "POST" && b === "documents" && !c) return M.documents.add(body, "staff");
+      if (method === "POST" && b === "documents" && c && d === "replace") return M.documents.replace(c, body, "staff");
+      if (method === "POST" && b === "documents" && c && d === "visibility") return M.documents.setVisibility(c, body.visibility);
       if (method === "POST" && b === "requests" && d === "status") return M.requests.setStatus(c, body.status);
       if (method === "POST" && b === "incidents" && d === "status") return M.incidents.setStatus(c, body.status);
       if (method === "POST" && b === "households" && d === "status") return M.households.setStatus(c, body.status);
@@ -131,6 +149,7 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
     async handle(method, path, body = {}, headers = {}) {
       try {
         const out = await route(method, path, body || {}, headers || {});
+        if (out && out.file && out.file.bytes) return { status: 200, file: out.file, json: null };
         if (out && typeof out.status === "number" && out.json) return out;
         return { status: 200, json: out };
       } catch (e) {
@@ -139,5 +158,17 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
         return { status, json: { error: status === 500 ? "Something went wrong on our side. Try again." : e.message, field: e.field } };
       }
     },
+  };
+}
+
+// Headers for a document download. Only a few safe types open in the browser; the rest download.
+export function fileHeaders(file) {
+  const inline = /^(application\/pdf|image\/(png|jpeg)|text\/plain)/.test(file.mime);
+  const name = String(file.name || "document").replace(/[^\w.\- ]+/g, "_").slice(0, 120);
+  return {
+    "content-type": inline ? file.mime : "application/octet-stream",
+    "content-disposition": `${inline ? "inline" : "attachment"}; filename="${name}"`,
+    "cache-control": "private, no-store",
+    "x-content-type-options": "nosniff",
   };
 }

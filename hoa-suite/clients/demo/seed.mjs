@@ -1,6 +1,7 @@
 // Made-up data for the demo community. Every name, email and phone here is fake:
 // emails use example.com and phones use the 555-01xx range set aside for fiction.
 import { SCHEMA, toCells, headersOf } from "../../lib/data/schema.mjs";
+import { DEMO_DOCUMENTS } from "./documents.mjs";
 
 const FIRST = ["Avery", "Jordan", "Morgan", "Riley", "Casey", "Taylor", "Quinn", "Parker", "Reese", "Rowan", "Skyler", "Emerson", "Hayden", "Logan", "Sage", "Dakota"];
 const LAST = ["Sample", "Testwell", "Demo", "Placeholder", "Mockford", "Fakely", "Trial", "Example"];
@@ -29,7 +30,8 @@ export function demoRows() {
     { id: "land-1", name: "Green Demo Landscaping", trade: "landscaping", email: "crew@example.net", phone: "214-555-0183", active: true },
     { id: "elec-1", name: "Old Spark Electric (inactive)", trade: "electrical", email: "old@example.com", phone: "214-555-0184", active: false },
   ];
-  return { Owners, Contacts, Vendors };
+  const Documents = DEMO_DOCUMENTS.map((d) => ({ ...d, file_ref: "", file_name: "", added_at: "2026-12-23T00:00:00.000Z", added_by: "Nova Frame Realty demo" }));
+  return { Owners, Contacts, Vendors, Documents };
 }
 
 // Mock adapter seed: every tab with its header row, plus the demo rows.

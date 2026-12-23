@@ -18,7 +18,7 @@ export const DEFAULTS = {
   colors: { primary: "#0b1f3a", accent: "#c9a227", background: "#f4f6fa", text: "#0b1a2e" },
   font: "Outfit",
   management: { company: "", phone: "", email: "", address: "", officeHours: "", emergencyNote: "For fire, gas smell, or anyone in danger, call 911 first." },
-  data: { adapter: "mock", google: { spreadsheetId: "" }, microsoft: { driveId: "", itemId: "" } },
+  data: { adapter: "mock", google: { spreadsheetId: "", documentsFolderId: "" }, microsoft: { driveId: "", itemId: "", documentsFolderId: "" } },
   rules: {
     petsPerUnit: 2, dogMaxLb: 50, restrictedBreeds: [], vehiclesPerUnit: 2, visitorParkingHours: 48,
     leasingNoticeDays: 15, maxAdults: 10, maxChildren: 10, rulesConfirmed: false,

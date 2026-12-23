@@ -12,7 +12,7 @@
 <header class="top">
   <div class="wrap bar">
     <a class="brand" href="#/"><span class="badge" id="logo">HOA</span><span id="cname">Resident services</span></a>
-    <nav><a href="#/request">Request</a><a href="#/track">Check status</a><a href="staff.html" class="ghost">Staff</a></nav>
+    <nav><a href="#/request">Request</a><a href="#/track">Check status</a><a href="#/documents">Documents</a><a href="staff.html" class="ghost">Staff</a></nav>
   </div>
 </header>
 <main class="wrap" id="app" tabindex="-1"><p class="muted">Loading…</p></main>
@@ -40,6 +40,7 @@ const pages = {
       <a class="card" href="#/incident"><h2>Report an incident</h2><p>A car parked wrong, a visitor past ${esc(S.rules.visitorParkingHours)} hours, noise.</p></a>
       <a class="card" href="#/request"><h2>Maintenance and other requests</h2><p>You get a tracking code to check progress.</p></a>
       <a class="card" href="vote.html"><h2>Elections and proxies</h2><p>Use the code from your meeting notice.</p></a>
+      <a class="card" href="#/documents"><h2>Rules and documents</h2><p>The declaration, bylaws, rules and policies.</p></a>
     </section>${S.demo ? `
     <section class="tryit"><h2>Try the staff side of the demo</h2><ul>
       <li><a href="staff.html">Main Dashboard</a> with requests, incidents, households, vendor work orders and the election check-in board. Staff key: <b>${esc(S.demo.staffKey)}</b></li>
@@ -76,6 +77,10 @@ const pages = {
       <fieldset><legend>Pets</legend><div id="pets"></div><button type="button" class="btn" id="addpet">Add a pet</button></fieldset>
       <button class="btn primary">Register</button><div class="msg" id="msg" role="status"></div>
     </form>`,
+  documents: () => `
+    <h1>Rules and documents</h1>
+    <p class="muted">The community's governing documents. The chat helper can also answer questions from them.</p>
+    <div id="docs"><p class="muted">Loading…</p></div>`,
   incident: () => `
     <h1>Report an incident</h1>
     <form id="f" class="form" novalidate>
@@ -102,7 +107,17 @@ async function submit(path, body, ok) {
   catch (e) { msg.textContent = ""; errorTo($app, e, msg); }
 }
 
+const typeName = { declaration: "Declaration", bylaws: "Bylaws", rules: "Rules", policy: "Policy", architectural: "Architectural", budget: "Budget", minutes: "Minutes", form: "Form", other: "Other" };
+async function loadDocs() {
+  const box = document.getElementById("docs");
+  try {
+    const { items } = await api("GET", "documents");
+    box.innerHTML = items.length ? `<div class="cards">${items.map((d) => `<div class="card"><h2>${esc(d.title)}</h2><p>${esc(typeName[d.type] || d.type)}${d.effective_date ? ` · effective ${esc(d.effective_date)}` : ""}${d.version ? ` · version ${esc(d.version)}` : ""}</p><p>${esc(d.summary)}</p>${d.hasFile ? `<p><a class="btn" href="api/documents/${encodeURIComponent(d.id)}/file" target="_blank" rel="noopener">Open</a></p>` : ""}</div>`).join("")}</div>` : `<p class="muted">No documents yet.</p>`;
+  } catch (e) { box.textContent = e.message; }
+}
+
 function wire(page) {
+  if (page === "documents") return loadDocs();
   const f = document.getElementById("f");
   if (!f) return;
   if (page === "household") {
@@ -144,11 +159,11 @@ function route() {
 
 // ---- chat ----
 const log = document.getElementById("chatlog");
-function say(who, html, actions = []) {
-  log.insertAdjacentHTML("beforeend", `<div class="m ${who}">${html}${actions.length ? `<div class="acts">${actions.map((a) => `<button data-act="${esc(a.id)}">${esc(a.label)}</button>`).join("")}</div>` : ""}</div>`);
+function say(who, html, actions = [], sources = []) {
+  log.insertAdjacentHTML("beforeend", `<div class="m ${who}">${html}${sources.length ? `<div class="src">Source: ${sources.map((x) => `<a href="api/documents/${encodeURIComponent(x.id)}/file" target="_blank" rel="noopener">${esc(x.title)}${x.section ? ", " + esc(x.section) : ""}</a>`).join("; ")}</div>` : ""}${actions.length ? `<div class="acts">${actions.map((a) => `<button data-act="${esc(a.id)}">${esc(a.label)}</button>`).join("")}</div>` : ""}</div>`);
   log.scrollTop = log.scrollHeight;
 }
-const go = { request: "#/request", household: "#/household", incident: "#/incident", track: "#/track", vote: "vote.html" };
+const go = { request: "#/request", household: "#/household", incident: "#/incident", track: "#/track", vote: "vote.html", docs: "#/documents" };
 log.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   if (b.dataset.act === "contact") {
@@ -167,7 +182,7 @@ document.getElementById("chatform").onsubmit = async (e) => {
   e.preventDefault();
   const i = document.getElementById("chatin"); const q = i.value.trim(); if (!q) return; i.value = "";
   say("me", esc(q));
-  try { const r = await api("POST", "chat", { message: q }); say("bot", esc(r.reply), r.actions); }
+  try { const r = await api("POST", "chat", { message: q }); say("bot", esc(r.reply), r.actions, r.sources || []); }
   catch (er) { say("bot", esc(er.message)); }
 };
 const chat = document.getElementById("chat"), btn = document.getElementById("chatbtn");

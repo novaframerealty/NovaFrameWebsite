@@ -2,7 +2,7 @@
 import { getStore } from "@netlify/blobs";
 import { settingsFrom } from "../../hoa-suite/lib/settings.mjs";
 import demoSettings from "../../hoa-suite/clients/demo/settings.json" with { type: "json" };
-import { createApp } from "../../hoa-suite/server/app.mjs";
+import { createApp, fileHeaders } from "../../hoa-suite/server/app.mjs";
 import { demoSeed } from "../../hoa-suite/clients/demo/seed.mjs";
 
 let app = null;
@@ -29,7 +29,9 @@ export default async (req) => {
   let body = {};
   if (req.method === "POST") { try { body = await req.json(); } catch { body = {}; } }
   const headers = { "x-staff-key": req.headers.get("x-staff-key") || "", "x-admin-pin": req.headers.get("x-admin-pin") || "" };
-  const { status, json } = await a.handle(req.method, url.pathname, body, headers);
+  const out = await a.handle(req.method, url.pathname, body, headers);
+  if (out.file) return new Response(out.file.bytes, { status: 200, headers: fileHeaders(out.file) });
+  const { status, json } = out;
   return new Response(JSON.stringify(json), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 };
 

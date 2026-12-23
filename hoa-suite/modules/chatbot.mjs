@@ -3,10 +3,11 @@
 // Claude for other questions when settings.chatbot.ai.enabled is true. Owner data is never sent to the AI.
 import { clean, newId, nowIso, normEmail, normPhone, fail } from "../lib/util.mjs";
 import { triage } from "./requests.mjs";
+import { excerpt } from "./documents.mjs";
 
 const has = (t, words) => words.some((w) => new RegExp(`\\b${w}`, "i").test(t));
 
-export function buildAiContext(s) {
+export function buildAiContext(s, hits = []) {
   const r = s.rules, m = s.management;
   return [
     `You are ${s.chatbot.name}, the resident helper for ${s.name}. Answer in two or three short, friendly sentences.`,
@@ -17,10 +18,11 @@ export function buildAiContext(s) {
     `Cars: up to ${r.vehiclesPerUnit} registered per household. Visitor cars can stay ${r.visitorParkingHours} hours.`,
     `Leasing: tenant applications are due ${r.leasingNoticeDays} days before move-in and need board approval.`,
     ...s.chatbot.faq.map((f) => `Q: ${f.q} A: ${f.a}`),
+    ...(hits.length ? ["Governing documents (quote these and name the document and section; they win over the facts above):", ...hits.map((h) => `[${h.doc.title}${h.section.heading ? ", " + h.section.heading : ""}] ${h.section.body.slice(0, 1500)}`)] : []),
   ].join("\n");
 }
 
-export function createChatbot({ settings, tables, outbox, env = process.env, fetch: f = globalThis.fetch, clock }) {
+export function createChatbot({ settings, tables, outbox, documents = null, env = process.env, fetch: f = globalThis.fetch, clock }) {
   const s = settings, r = s.rules, m = s.management;
   const contactLine = [m.phone && `call ${m.phone}`, m.email && `email ${m.email}`].filter(Boolean).join(" or ");
   const A = {
@@ -30,6 +32,7 @@ export function createChatbot({ settings, tables, outbox, env = process.env, fet
     track: { id: "track", label: "Check a request" },
     contact: { id: "contact", label: "Talk to management" },
     vote: { id: "vote", label: "Election and proxies" },
+    docs: { id: "docs", label: "See the documents" },
   };
 
   function rules(text) {
@@ -49,13 +52,13 @@ export function createChatbot({ settings, tables, outbox, env = process.env, fet
     return null;
   }
 
-  async function ai(text) {
+  async function ai(text, hits = []) {
     if (!s.chatbot.ai.enabled || !env.ANTHROPIC_API_KEY) return null;
     try {
       const res = await f((env.ANTHROPIC_BASE_URL || "https://api.anthropic.com") + "/v1/messages", {
         method: "POST",
         headers: { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model: s.chatbot.ai.model, max_tokens: 300, system: buildAiContext(s), messages: [{ role: "user", content: text }] }),
+        body: JSON.stringify({ model: s.chatbot.ai.model, max_tokens: 300, system: buildAiContext(s, hits), messages: [{ role: "user", content: text }] }),
       });
       if (!res.ok) return null;
       const j = await res.json();
@@ -68,7 +71,18 @@ export function createChatbot({ settings, tables, outbox, env = process.env, fet
     async ask(body) {
       const text = clean(body.message, 1000);
       if (!text) fail(400, "Type a question.", { field: "message" });
-      return rules(text) || (await ai(text)) || { reply: `I'm not sure about that one. ${m.company || "Management"} can help: ${contactLine || "use the contact form"}.`, actions: [A.contact, A.request], intent: "unknown" };
+      const base = rules(text);
+      if (base && (base.intent === "emergency" || base.intent === "faq" || base.intent === "greeting")) return base;
+      let hits = [];
+      try { hits = documents ? await documents.search(text) : []; } catch { hits = []; }
+      const sources = hits.slice(0, 1).map((h) => ({ id: h.doc.id, title: h.doc.title, section: h.section.heading }));
+      const quote = hits.length ? `${hits[0].doc.title}${hits[0].section.heading ? ", " + hits[0].section.heading : ""}: "${excerpt(hits[0].section.body)}"` : "";
+      if (base) return quote ? { ...base, reply: `${base.reply} ${quote}`, sources, actions: [...base.actions, A.docs] } : base;
+      if (quote) {
+        const viaAi = s.chatbot.ai.enabled ? await ai(text, hits) : null;
+        return viaAi ? { ...viaAi, sources, actions: [A.docs, A.contact] } : { reply: `Here's what I found. ${quote}`, actions: [A.docs, A.contact], intent: "documents", sources };
+      }
+      return (await ai(text)) || { reply: `I'm not sure about that one. ${m.company || "Management"} can help: ${contactLine || "use the contact form"}.`, actions: [A.contact, A.request], intent: "unknown" };
     },
     async leaveMessage(body) {
       const name = clean(body.name, 120);
