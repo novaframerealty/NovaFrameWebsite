@@ -20,7 +20,7 @@
 
 <button class="chatbtn" id="chatbtn" aria-expanded="false" aria-controls="chat"><span aria-hidden="true">💬</span> <span id="chatname">Ask us</span></button>
 <section class="chat" id="chat" hidden aria-label="Chat helper">
-  <div class="chathead"><b id="chattitle">Ask us</b><button class="x" id="chatclose" aria-label="Close chat">×</button></div>
+  <div class="chathead"><b id="chattitle">Ask us</b><button class="x" id="chatclose" aria-label="Close chat"><span class="xw">Close</span></button></div>
   <div class="chatlog" id="chatlog" aria-live="polite"></div>
   <form class="chatform" id="chatform"><label class="sr" for="chatin">Your question</label><input id="chatin" autocomplete="off" placeholder="Ask a question"><button>Send</button></form>
 </section>
@@ -176,7 +176,7 @@ log.addEventListener("click", (e) => {
     };
     return;
   }
-  const to = go[b.dataset.act]; if (to) location.href = to;
+  const to = go[b.dataset.act]; if (to) { toggle(false); location.href = to; }
 });
 document.getElementById("chatform").onsubmit = async (e) => {
   e.preventDefault();
@@ -186,7 +186,16 @@ document.getElementById("chatform").onsubmit = async (e) => {
   catch (er) { say("bot", esc(er.message)); }
 };
 const chat = document.getElementById("chat"), btn = document.getElementById("chatbtn");
-const toggle = (open) => { chat.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) document.getElementById("chatin").focus(); };
+const narrow = () => window.matchMedia && window.matchMedia("(max-width: 600px)").matches;
+const toggle = (open) => {
+  chat.hidden = !open; btn.setAttribute("aria-expanded", String(open)); document.body.classList.toggle("chatopen", open);
+  if (open && !narrow()) document.getElementById("chatin").focus();
+  if (!open) btn.focus();
+};
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !chat.hidden) toggle(false); });
+// On a phone, hide the chat button while someone is typing in a form, so it never sits on a field.
+document.addEventListener("focusin", (e) => { if (e.target.closest && e.target.closest("#app") && e.target.matches("input,select,textarea")) document.body.classList.add("typing"); });
+document.addEventListener("focusout", () => document.body.classList.remove("typing"));
 btn.onclick = () => toggle(chat.hidden);
 document.getElementById("chatclose").onclick = () => toggle(false);
 

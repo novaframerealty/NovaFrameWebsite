@@ -36,7 +36,18 @@ fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 12px;displ
 .chatbtn{position:fixed;right:20px;bottom:20px;background:var(--primary);color:#fff;border:2px solid var(--accent);border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.2);z-index:9}
 .chat{position:fixed;right:20px;bottom:80px;width:min(380px,calc(100vw - 24px));height:min(560px,calc(100vh - 110px));background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:flex;flex-direction:column;z-index:10}
 .chathead{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--primary);color:#fff;border-radius:16px 16px 0 0}
-.chathead .x{background:transparent;color:#fff;border:0;font-size:24px;min-height:36px}
+.chathead .x{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:10px;font-size:15px;font-weight:600;min-height:44px;min-width:44px;padding:0 14px}
+.chat[hidden]{display:none}
+body.typing .chatbtn{display:none}
+@media (max-width:600px){
+  body{padding-bottom:84px}
+  .chatbtn{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:56px;height:56px;padding:0;font-size:24px;display:flex;align-items:center;justify-content:center}
+  .chatbtn #chatname{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .chat{inset:0;right:0;bottom:0;width:auto;height:auto;border:0;border-radius:0;padding-bottom:env(safe-area-inset-bottom)}
+  .chathead{border-radius:0;padding:10px 12px}
+  .chathead .x{font-size:16px}
+  body.chatopen{overflow:hidden}
+}
 .chatlog{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
 .m{max-width:88%;padding:8px 12px;border-radius:12px}.m.bot{background:var(--bg)}.m.me{align-self:flex-end;background:var(--primary);color:#fff}
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.acts button{min-height:36px;font-size:14px}
