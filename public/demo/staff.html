@@ -55,7 +55,7 @@ const views = {
   async workorders() {
     const { items } = await api("GET", "workorders");
     const next = { assigned: ["in_progress", "done", "cancelled"], in_progress: ["done", "cancelled"], open: ["assigned", "cancelled"] };
-    return table(["Id", "Vendor", "Title", "Due", "Status", "Notes", "Move to"], items.map((w) => [esc(w.id), esc((vendors.find((v) => v.id === w.vendor_id) || {}).name || w.vendor_id), esc(w.title), esc(w.due_date), pill(w.status), esc(w.notes).replace(/\n/g, "<br>"), (next[w.status] || []).map((s) => `<button data-wostatus="${s}" data-id="${esc(w.id)}">${s.replace("_", " ")}</button>`).join(" ")]));
+    return table(["Id", "Vendor", "Title", "Due", "Status", "Notes", "Move to"], items.map((w) => [esc(w.id), esc((vendors.find((v) => v.id === w.vendor_id) || {}).name || w.vendor_id), esc(w.title), esc(w.due_date), pill(w.status), esc(w.notes).replace(/\n/g, "<br>"), (next[w.status] || []).length ? `<input data-wonote="${esc(w.id)}" placeholder="Note (optional)" aria-label="Note for ${esc(w.id)}" style="margin-bottom:6px">` + (next[w.status] || []).map((s) => `<button data-wostatus="${s}" data-id="${esc(w.id)}">${s.replace("_", " ")}</button>`).join(" ") : ""]));
   },
   async documents() {
     const { items } = await api("GET", "documents");
@@ -126,11 +126,11 @@ $app.addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t) return;
   try {
     if (t.dataset.tab) return show(t.dataset.tab);
-    if (t.id === "resetdemo") { if (!confirm("Put the demo back to its starting data?")) return; await api("POST", "reset-demo"); return show("overview"); }
+    if (t.id === "resetdemo") { if (t.dataset.sure !== "1") { t.dataset.sure = "1"; t.textContent = "Tap again to reset the demo data"; return; } await api("POST", "reset-demo"); return show("overview"); }
     if (t.dataset.docreplace) { t.closest("td").innerHTML = docForm(t.dataset.docreplace, t.dataset.title); return; }
     if (t.dataset.pen) { sessionStorage.setItem("pen", t.dataset.pen); return show("checkin"); }
     if (t.dataset.unit) { await api("POST", "checkin", { election: document.getElementById("el").value, unit: t.dataset.unit, as: sessionStorage.getItem("pen") || "ballot" }); return show("checkin"); }
-    if (t.dataset.wostatus) { const note = t.dataset.wostatus === "done" ? prompt("Note for the record (optional)") || "" : ""; await api("POST", `workorders/${encodeURIComponent(t.dataset.id)}/status`, { status: t.dataset.wostatus, note }); return show("workorders"); }
+    if (t.dataset.wostatus) { const ni = $app.querySelector(`[data-wonote="${CSS.escape(t.dataset.id)}"]`); const note = ni ? ni.value : ""; await api("POST", `workorders/${encodeURIComponent(t.dataset.id)}/status`, { status: t.dataset.wostatus, note }); return show("workorders"); }
     if (t.dataset.wo) {
       const cell = t.parentElement;
       cell.innerHTML = `<form class="woform"><select name="vendor_id" aria-label="Vendor">${vendors.map((v) => `<option value="${esc(v.id)}">${esc(v.name)} (${esc(v.trade)})</option>`).join("")}</select><input name="due_date" type="date" aria-label="Due date"><button class="btn primary">Assign</button></form>`;
