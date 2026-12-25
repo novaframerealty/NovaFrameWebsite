@@ -11,8 +11,8 @@ let voteStore = null;
 
 // NovaBallot makes a few hundred small reads and writes when it first creates the sample elections.
 // One at a time that can pass Netlify's 10-second limit, so during a request reads are remembered and
-// writes are held, then all written together at the end of the request. A write that must be the first
-// (one ballot per home) still checks the store first.
+// other writes are held, then all written together at the end of the request. A write that must be the
+// first (one ballot or proxy per home) goes straight to the store.
 function bufferedStore(votes) {
   let cache = new Map(), pending = new Map(), gone = new Set();
   const s = {
@@ -24,8 +24,14 @@ function bufferedStore(votes) {
       return cache.get(k);
     },
     async put(k, v, o = {}) {
-      if (o.onlyIfNew && (await s.get(k)) != null) return false;
-      pending.set(k, { v, onlyIfNew: !!o.onlyIfNew }); gone.delete(k);
+      if (o.onlyIfNew) {
+        // Written at once, so two ballots for one home arriving together can't both count.
+        if (pending.has(k) || (cache.has(k) && cache.get(k) != null)) return false;
+        const r = await votes.setJSON(k, v, { onlyIfNew: true });
+        if (r && r.modified) { cache.set(k, v); gone.delete(k); return true; }
+        return false;
+      }
+      pending.set(k, { v }); gone.delete(k);
       return true;
     },
     async del(k) { pending.delete(k); gone.add(k); },
@@ -37,7 +43,7 @@ function bufferedStore(votes) {
       return [...keys];
     },
     async flush() {
-      const jobs = [...[...gone].map((k) => () => votes.delete(k)), ...[...pending].map(([k, p]) => () => votes.setJSON(k, p.v, p.onlyIfNew ? { onlyIfNew: true } : {}))];
+      const jobs = [...[...gone].map((k) => () => votes.delete(k)), ...[...pending].map(([k, p]) => () => votes.setJSON(k, p.v))];
       for (let i = 0; i < jobs.length; i += 25) await Promise.all(jobs.slice(i, i + 25).map((j) => j()));
       s.begin();
     },
