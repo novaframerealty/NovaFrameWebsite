@@ -28,7 +28,7 @@ function signin(msg = "") {
 }
 document.getElementById("signout").onclick = (e) => { e.preventDefault(); sessionStorage.removeItem("staffKey"); key = ""; signin(); };
 
-const TABS = [["overview", "Overview"], ["requests", "Requests"], ["incidents", "Incidents"], ["households", "Households"], ["workorders", "Work orders"], ["checkin", "Check-in board"], ["documents", "Documents"], ["messages", "Messages"], ["outbox", "Outbox"], ["owners", "Owners"]];
+const TABS = [["overview", "Overview"], ["requests", "Requests"], ["incidents", "Incidents"], ["households", "Households"], ["workorders", "Work orders"], ["checkin", "Check-in board"], ["documents", "Documents"], ["messages", "Messages"], ["outbox", "Outbox"], ["owners", "Owners"], ["county", "County records"]];
 const status = { requests: ["received", "in_progress", "done"], incidents: ["open", "assigned", "closed"], households: ["pending", "approved", "board_review", "rejected"], messages: ["new", "contacted", "closed"] };
 const sel = (kind, id, cur) => `<select data-status="${kind}" data-id="${esc(id)}" aria-label="Status">${status[kind].map((s) => `<option${s === cur ? " selected" : ""}>${s}</option>`).join("")}</select>`;
 const woBtn = (type, row) => row.work_order_id ? esc(row.work_order_id) : `<button data-wo="${type}" data-id="${esc(row.id)}">Make work order</button>`;
@@ -78,13 +78,40 @@ const views = {
     return `<p>${c.units} units. Shares add up to ${c.shareTotal}%${c.sharesOk ? "" : " (should be 100%)"}.${c.duplicates.length ? " Duplicate units: " + esc(c.duplicates.join(", ")) : ""}</p>` + table(["Unit", "Owner", "Share %", "Occupancy"], items.map((o) => [esc(o.unit), esc(o.owner_name), esc(o.share_pct), esc(o.occupancy)]));
   },
   async checkin() {
-    const election = sessionStorage.getItem("election") || "2027-annual";
+    const { elections } = await api("GET", "checkin");
+    const election = sessionStorage.getItem("election") || (elections.find((x) => x.status === "open") || elections[0] || {}).id || "2027-annual";
     const st = await api("GET", "checkin/" + encodeURIComponent(election));
-    return `<div class="tools"><label>Election <input id="el" value="${esc(election)}" style="width:180px"></label>
+    boardSeen = JSON.stringify(st);
+    const known = elections.some((x) => x.id === election);
+    return `<div class="tools">${elections.length ? `<label>Election <select id="elpick">${elections.map((x) => `<option value="${esc(x.id)}"${x.id === election ? " selected" : ""}>${esc(x.name)}</option>`).join("")}<option value=""${known ? "" : " selected"}>Another board (type its name)</option></select></label>` : ""}
+      <label${known ? " hidden" : ""}>Board name <input id="el" value="${esc(election)}" style="width:180px"></label>
       <span>A tap marks:</span> ${["ballot", "proxy", "clear"].map((m) => `<button data-pen="${m}" aria-pressed="${(sessionStorage.getItem("pen") || "ballot") === m}">${m}</button>`).join(" ")}</div>
-      <p><b>${st.inPct}%</b> in by ${st.basis === "share" ? "ownership share" : "units"}, quorum ${st.quorumPct}% ${st.quorumReached ? "reached" : "not reached"} · ${st.counts.ballots} ballots · ${st.counts.proxies} proxies · ${st.counts.none} not in</p>
+      <p><b>${st.inPct}%</b> in by ${st.basis === "share" ? "ownership share" : "units"}, quorum ${st.quorumPct}% ${st.quorumReached ? "reached" : "not reached"} · ${st.counts.ballots} ${st.counts.ballots === 1 ? "ballot" : "ballots"} · ${st.counts.proxies} ${st.counts.proxies === 1 ? "proxy" : "proxies"} · ${st.counts.none} not in</p>
+      ${st.linked ? `<p class="muted">Online ballots and proxies show up here by themselves. Tap a unit only for paper ones. This board shows who is in, never how they voted.</p>` : ""}
       <div class="qbar" aria-hidden="true"><div style="width:${Math.min(100, st.inPct)}%"></div><i style="left:${st.quorumPct}%"></i></div>
       <div class="grid10" style="margin-top:12px">${st.units.map((u) => `<button class="cell ${u.status}" data-unit="${esc(u.unit)}" aria-label="Unit ${esc(u.unit)}, ${u.status}">${esc(u.unit)}</button>`).join("")}</div>`;
+  },
+  async county() {
+    const st = await api("GET", "county");
+    const run = st.lastRun;
+    const money = (n) => (n == null || n === "" ? "" : "$" + Number(n).toLocaleString());
+    const kinds = { county_owner_changed: "New owner at the county", roster_differs: "County owner differs from roster" };
+    const runLine = run ? `Last run ${when(run.at)}: ` + Object.entries(run.counties).map(([c, r]) => `${c[0].toUpperCase() + c.slice(1)} ${r.error ? "failed (" + esc(r.error) + ")" : `${r.records} records, ${r.changes} to review`}`).join(" · ") + (run.unlinkedUnits && run.unlinkedUnits.length ? ` · ${run.unlinkedUnits.length} roster units not linked to a county account yet` : "") : "Not run yet.";
+    const off = !st.enabled && !st.demo;
+    const changes = st.changes.filter((c) => c.status === "new");
+    const done = st.changes.filter((c) => c.status !== "new");
+    return `<p>The app reads owner and value records from the Collin and Dallas appraisal districts for the addresses on the Properties tab. It lists owner changes here for you to review and never changes the Owners or Contacts tabs by itself.${st.demo ? " <b>Demo:</b> the county data here is made up." : ""}</p>
+      <p class="muted">${runLine}</p>
+      <div class="tools">${off ? `<button data-county="dry">Preview a sync (writes nothing)</button><span class="muted">The scheduled sync is off for this community.</span>` : `<button data-county="sync">Sync now</button><button data-county="dry">Preview (writes nothing)</button>`}</div>
+      <div id="countydry"></div>
+      <h2>To review (${changes.length})</h2>
+      ${table(["Unit", "Found", "What changed", "On the roster", "County before", "County now", "Deed date", ""], changes.map((c) => [esc(c.unit), when(c.detected_at), esc(kinds[c.kind] || c.kind) + `<br><span class="muted">${esc(c.county)} account ${esc(c.account_id)}</span>`, esc(c.roster_owner), esc(c.previous_county_owner), esc(c.county_owner) + (c.county_mailing ? `<br><span class="muted">${esc(c.county_mailing)}</span>` : ""), esc(c.deed_date),
+        `<button data-ownch="confirm" data-id="${esc(c.id)}">Confirm only</button> <button data-ownch="roster" data-id="${esc(c.id)}">Confirm and update roster</button> <button data-ownch="dismiss" data-id="${esc(c.id)}">Not a change</button>`]))}
+      <h2>County records (${st.records.length})</h2>
+      ${table(["Unit", "County", "Owner of record", "Mailing address", "Year", "Market value", "Homestead", "Deed date", "Matches roster"], st.records.map((r) => [esc(r.unit), esc(r.county) + `<br><span class="muted">${esc(r.account_id)}</span>`, esc(r.owner_name) + (r.owner_name_2 ? `<br>${esc(r.owner_name_2)}` : ""), esc(r.owner_mailing), esc(r.value_year), money(r.market_value), r.homestead ? "yes" : "", esc(r.deed_date), r.roster_match ? "yes" : "<b>no</b>"]))}
+      <h2>Addresses (${st.properties.length})</h2>
+      ${table(["Id", "Name", "County", "Address", "Unit prefix", "Paused"], st.properties.map((p) => [esc(p.id), esc(p.name), esc(p.county), esc([p.street_number, p.street_name, p.city, p.zip].filter(Boolean).join(" ")), esc(p.unit_prefix), p.paused ? "yes" : ""]))}
+      ${done.length ? `<details><summary>Reviewed (${done.length})</summary>${table(["Unit", "Change", "County owner", "Result", "By", "When"], done.map((c) => [esc(c.unit), esc(kinds[c.kind] || c.kind), esc(c.county_owner), esc(c.status) + (c.roster_updated ? ", roster updated" : ""), esc(c.reviewed_by), when(c.reviewed_at)]))}</details>` : ""}`;
   },
 };
 function docForm(replaceId = "", title = "") {
@@ -113,7 +140,18 @@ $app.addEventListener("submit", async (e) => {
 });
 function table(h, rows) { return rows.length ? `<div class="tablewrap"><table><thead><tr>${h.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c ?? ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<p class="muted">Nothing here yet.</p>`; }
 
-let cur = "overview";
+let cur = "overview", boardSeen = "";
+// The check-in board looks for new ballots and proxies every 10 seconds while it's open.
+setInterval(async () => {
+  const el = document.getElementById("el");
+  if (cur !== "checkin" || !el || document.hidden || $app.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
+  try {
+    const st = await api("GET", "checkin/" + encodeURIComponent(el.value.trim()));
+    if (cur !== "checkin" || JSON.stringify(st) === boardSeen) return;
+    const html = await views.checkin();
+    if (cur === "checkin") document.getElementById("tab").innerHTML = html;
+  } catch { /* the next check tries again */ }
+}, 10000);
 async function show(tab) {
   cur = tab;
   $app.innerHTML = `<h1>Main Dashboard</h1><div class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${l}</button>`).join("")}</div><div id="tab"><p class="muted">Loading…</p></div><div class="msg" id="msg" role="status"></div>`;
@@ -128,8 +166,23 @@ $app.addEventListener("click", async (e) => {
     if (t.dataset.tab) return show(t.dataset.tab);
     if (t.id === "resetdemo") { if (t.dataset.sure !== "1") { t.dataset.sure = "1"; t.textContent = "Tap again to reset the demo data"; return; } await api("POST", "reset-demo"); return show("overview"); }
     if (t.dataset.docreplace) { t.closest("td").innerHTML = docForm(t.dataset.docreplace, t.dataset.title); return; }
+    if (t.dataset.county) {
+      t.disabled = true; t.textContent = "Reading county records…";
+      const r = await api("POST", "county/sync", { dry_run: t.dataset.county === "dry" });
+      if (t.dataset.county === "dry") {
+        const p = r.preview;
+        document.getElementById("countydry").innerHTML = `<p><b>Preview:</b> ${p.links.length} new unit links, ${p.records.length} records to write, ${p.changes.length} owner changes to review. Nothing was saved.${Object.entries(r.counties).filter(([, x]) => x.error).map(([c, x]) => ` ${esc(c)}: ${esc(x.error)}`).join("")}</p>`;
+        t.disabled = false; t.textContent = "Preview again"; return;
+      }
+      return show("county");
+    }
+    if (t.dataset.ownch) {
+      const action = t.dataset.ownch === "dismiss" ? "dismiss" : "confirm";
+      const r = await api("POST", `county/changes/${encodeURIComponent(t.dataset.id)}`, { action, update_roster: t.dataset.ownch === "roster" });
+      await show("county"); if (r.reminder) flash(r.reminder); return;
+    }
     if (t.dataset.pen) { sessionStorage.setItem("pen", t.dataset.pen); return show("checkin"); }
-    if (t.dataset.unit) { await api("POST", "checkin", { election: document.getElementById("el").value, unit: t.dataset.unit, as: sessionStorage.getItem("pen") || "ballot" }); return show("checkin"); }
+    if (t.dataset.unit) { await api("POST", "checkin", { election: document.getElementById("el").value.trim(), unit: t.dataset.unit, as: sessionStorage.getItem("pen") || "ballot" }); return show("checkin"); }
     if (t.dataset.wostatus) { const ni = $app.querySelector(`[data-wonote="${CSS.escape(t.dataset.id)}"]`); const note = ni ? ni.value : ""; await api("POST", `workorders/${encodeURIComponent(t.dataset.id)}/status`, { status: t.dataset.wostatus, note }); return show("workorders"); }
     if (t.dataset.wo) {
       const cell = t.parentElement;
@@ -154,7 +207,11 @@ $app.addEventListener("change", async (e) => {
   if (v) { try { await api("POST", `documents/${encodeURIComponent(v.dataset.vis)}/visibility`, { visibility: v.value }); flash("Saved."); } catch (er) { flash(er.message, true); } return; }
   const s = e.target.closest("[data-status]");
   if (s) { try { await api("POST", `${s.dataset.status}/${encodeURIComponent(s.dataset.id)}/status`, { status: s.value }); flash("Saved."); } catch (er) { flash(er.message, true); } }
-  if (e.target.id === "el") { sessionStorage.setItem("election", e.target.value.trim()); show("checkin"); }
+  if (e.target.id === "elpick") {
+    if (e.target.value) { sessionStorage.setItem("election", e.target.value); return show("checkin"); }
+    const el = document.getElementById("el"); el.parentElement.hidden = false; el.value = ""; el.focus(); return;
+  }
+  if (e.target.id === "el" && e.target.value.trim()) { sessionStorage.setItem("election", e.target.value.trim()); show("checkin"); }
 });
 
 S = await rawApi("GET", "settings");

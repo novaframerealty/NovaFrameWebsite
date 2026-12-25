@@ -35,17 +35,19 @@ export function createOutbox(tables, settings, env = process.env, { fetch: f = g
   }
   return {
     live,
-    async send({ channel = "email", to, subject = "", body, related = "", reason = "" }) {
+    async send({ channel = "email", to, subject = "", body, related = "", reason = "", secret = "" }) {
       if (!to) return null;
+      // secret: a private link in the message. The person gets it, the Outbox tab only keeps a stand-in.
+      const record = (x) => tables.insert("Outbox", secret ? { ...x, body: String(x.body).split(secret).join("(private link hidden)") } : x);
       const m = { id: newId("msg"), created_at: nowIso(clock), channel, to, subject, body, related, status: "test" };
       if (testOnly) {
         const t = channel === "email" ? env.TEST_CONTACT_EMAIL : env.TEST_CONTACT_PHONE;
         const same = t && (channel === "email" ? t.trim().toLowerCase() === String(to).trim().toLowerCase() : t.replace(/\D/g, "").slice(-10) === String(to).replace(/\D/g, "").slice(-10));
-        if (!t) { await tables.insert("Outbox", m); if (onSend) { try { await onSend({ ...m, reason }); } catch {} } return m; }
+        if (!t) { await record(m); if (onSend) { try { await onSend({ ...m, reason }); } catch {} } return m; }
         // A cap so a public demo can't run up texts: SEND_DAILY_LIMIT real messages a day (default 30).
         const cap = Number(env.SEND_DAILY_LIMIT || 30), today = nowIso(clock).slice(0, 10);
         if (live && (await tables.list("Outbox")).filter((x) => x.status === "sent" && String(x.created_at).startsWith(today)).length >= cap) {
-          m.status = "queued"; await tables.insert("Outbox", m); if (onSend) { try { await onSend({ ...m, reason }); } catch {} } return m;
+          m.status = "queued"; await record(m); if (onSend) { try { await onSend({ ...m, reason }); } catch {} } return m;
         }
         if (!same) {
           m.to = t;
@@ -53,7 +55,7 @@ export function createOutbox(tables, settings, env = process.env, { fetch: f = g
         }
       }
       m.status = await deliver(m);
-      await tables.insert("Outbox", m);
+      await record(m);
       if (onSend) { try { await onSend({ ...m, reason }); } catch { /* the log is only for the demo */ } }
       return m;
     },

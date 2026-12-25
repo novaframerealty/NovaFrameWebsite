@@ -98,5 +98,12 @@
     "banner": "Demo with made-up data. Nothing you type here is real, and no email or text is sent.",
     "staffKey": "demo-staff",
     "votePin": "2468"
+  },
+  "county": {
+    "enabled": false,
+    "demo": true,
+    "alertRecipients": [
+      "manager@example.com"
+    ]
   }
 }

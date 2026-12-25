@@ -104,6 +104,30 @@ export function createTables(adapter, { cacheMs = 0 } = {}) {
       const keyCol = SCHEMA[table].key;
       return (await this.get(table, obj[keyCol])) ? this.update(table, obj[keyCol], obj) : this.insert(table, obj);
     },
+    // Many rows at once with one read: changed rows are rewritten, unchanged rows are left alone,
+    // new rows go in with one append. Used by the county sync so a daily run stays inside API limits.
+    async upsertMany(table, objs) {
+      return withLock(table, async () => {
+        forget(table);
+        const keyCol = SCHEMA[table].key;
+        const { headers, rows } = await load(table);
+        const byKey = new Map(rows.map((r) => [String(r.obj[keyCol]), r]));
+        const add = [];
+        let updated = 0, unchanged = 0;
+        for (const o of objs) {
+          const r = byKey.get(String(o[keyCol]));
+          if (!r) { add.push(cellsFor(table, headers, o)); continue; }
+          const next = { ...r.obj, ...o };
+          const a = cellsFor(table, headers, r.obj), b = cellsFor(table, headers, next);
+          if (a.every((x, i) => String(x) === String(b[i]))) { unchanged++; continue; }
+          await adapter.updateRow(table, r.i, b);
+          updated++;
+        }
+        if (add.length) await adapter.appendRows(table, add);
+        forget(table);
+        return { added: add.length, updated, unchanged };
+      });
+    },
     async remove(table, id) {
       return withLock(table, async () => {
         forget(table);

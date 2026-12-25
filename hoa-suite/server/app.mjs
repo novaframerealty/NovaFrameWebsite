@@ -14,6 +14,7 @@ import { createChatbot } from "../modules/chatbot.mjs";
 import { createCheckin } from "../modules/checkin.mjs";
 import { createInbound } from "../modules/inbound.mjs";
 import { createDocuments } from "../modules/documents.mjs";
+import { createCounty } from "../modules/county.mjs";
 import { createFileStore } from "../lib/files/index.mjs";
 import { createApi as createVoteApi, electionFromRoster } from "../modules/novaballot/core.mjs";
 
@@ -22,7 +23,7 @@ function sameKey(a, b) {
   return x.length === y.length && x.length > 0 && timingSafeEqual(x, y);
 }
 
-export function createApp({ settings: base, env = process.env, fetch, mockSeed, mockFile, blobStore, voteStore, clock, dataSource, onOutbox } = {}) {
+export function createApp({ settings: base, env = process.env, fetch, mockSeed, mockFile, blobStore, voteStore, clock, dataSource, onOutbox, countySources, dallasArchive } = {}) {
   const tables = dataSource || createDataSource(base, env, { fetch, mockSeed, mockFile, blobStore });
   const kind = tables.adapter.kind;
   const demoMode = !!base.demo && (kind === "mock" || kind === "blobs");
@@ -63,6 +64,7 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
       chatbot,
       inbound: createInbound(tables, { settings: s, outbox, chatbot, env, fetch, clock }),
       checkin: createCheckin(tables, ctx),
+      county: createCounty(tables, { settings: s, outbox, env, fetch, clock, sources: countySources, dallasArchive }),
     };
   }
 
@@ -79,8 +81,51 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
         id: "demo-2027", name: "2027 Annual Meeting (demo)", community: s.name, owners: await tables.list("Owners"),
         contacts: await tables.list("Contacts"), election: s.election, meetingAt: "2027-02-04T00:30:00.000Z", sample: true,
       })] : null,
+      onEvent: voteEvent,
+      deliver: voteDeliver,
+      sendMode: () => (createOutbox(tables, settings, env, { fetch }).live ? "live" : "test"),
     });
     return voteApi;
+  }
+
+  // Sends one NovaBallot message through the suite's outbox, with the owner's private link added.
+  const VOTE_REASON = { notice: "Meeting notice with the owner's private link to vote or give a proxy", verify: "Asking the owner to confirm their email or cell", receipt: "An owner used their link: confirmation to the owner" };
+  async function voteDeliver(m) {
+    const s = await current();
+    const site = String(env.PUBLIC_URL || "").replace(/\/+$/, "");
+    const link = m.token ? `${site}/vote.html#/link/${m.token}` : "";
+    const text = m.channel === "sms";
+    const { outbox } = modules(s);
+    if (link && !site && outbox.live) { console.error("PUBLIC_URL isn't set, so private links can't be sent"); return "failed"; }
+    const out = await outbox.send({
+      channel: text ? "text" : "email", to: m.to, subject: m.subject || "",
+      body: [m.body, m.note, link].filter(Boolean).join(text ? " " : "\n\n"), related: "unit " + m.label, secret: link, reason: VOTE_REASON[m.kind] || "NovaBallot message",
+    });
+    return out ? out.status : "failed";
+  }
+
+  // Every ballot or proxy: email the property manager and update the check-in board. Never says how anyone voted.
+  async function voteEvent(ev) {
+    const s = await current(), M = modules(s);
+    let warn = "";
+    if (ev.election.linked) {
+      try {
+        if (ev.type === "ballot" && ev.via !== "paper" && (await M.checkin.paperBallot(ev.election.id, ev.unit))) warn = "Please check: the check-in board already has a paper ballot marked for this unit. Only one should count.";
+        await M.checkin.reconcile(ev.election.id, (await voteApi.unitsIn(ev.election.id)) || []);
+      } catch (e) { console.error("check-in sync", e); }
+    }
+    if (s.election.managerAlerts === "off" || ev.via === "paper" || ev.type === "proxy_rejected") return; // the manager did these
+    const to = s.notifications.electionRecipients.length ? s.notifications.electionRecipients : [s.management.email].filter(Boolean);
+    const when = new Date(ev.at).toLocaleString("en-US", { timeZone: s.timeZone, dateStyle: "medium", timeStyle: "short" });
+    const how = /link$/.test(ev.channel || ev.via) ? `, from the link in their ${/text/.test(ev.channel || ev.via) ? "text" : "email"}` : "";
+    const [title, lines] = ev.type === "ballot"
+      ? ["ballot in", [`Unit ${ev.unit} ${ev.via === "proxy" ? `was voted by its proxy holder (${ev.by})` : "voted online"} on ${when}${how}.`, "The choices are secret, so they aren't in this email."]]
+      : ev.type === "proxy"
+        ? ["proxy in", [`Unit ${ev.unit} gave its proxy on ${when}${how}.`, `Proxy holder: ${ev.holderName}`, ev.signedName ? `Signed: ${ev.signedName}` : "", `Receipt: ${ev.receipt}`, "You can review or reject it in NovaBallot under Proxies received."]]
+        : ["proxy taken back", [`Unit ${ev.unit} took back its proxy on ${when}. It no longer counts toward quorum unless the unit votes.`]];
+    const q = ev.summary;
+    const body = [...lines, warn, `In so far: ${q.unitsIn} of ${q.units} units, ${q.progressPct}% by ${q.quorumBasis === "share" ? "ownership share" : "number of units"}. Quorum is ${q.quorumPct}%: ${q.quorumMet ? "reached" : "not reached yet"}.`, `Election: ${ev.election.name}, ${ev.election.community}`].filter(Boolean).join("\n\n");
+    for (const t of to) await M.outbox.send({ channel: "email", to: t, subject: `${s.shortName || s.name}: ${title} for unit ${ev.unit}`, body, related: ev.election.id, reason: "A ballot or proxy came in: email to the property manager" });
   }
 
   // After an online ballot or proxy, the unit's owner gets a receipt by email and text.
@@ -93,9 +138,8 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
       if (!ct) return;
       const name = s.shortName || s.name;
       if (kind === "cast") {
-        const rc = (res.receipts || []).map((x) => `unit ${x.unit}: ${x.receipt}`).join(", ");
-        await M.outbox.notify({ email: ct.email, phone: ct.phone, subject: `${name}: your ballot for unit ${v.unit.label} is in`, body: `Your ballot in ${v.election.name} was received. Receipt codes: ${rc}.`,
-          text: `${name}: ballot for unit ${v.unit.label} received. Receipt ${(res.receipts || [])[0]?.receipt || ""}`.trim(), related: v.election.id, reason: "An owner voted online: receipt to the owner" });
+        await M.outbox.notify({ email: ct.email, phone: ct.phone, subject: `${name}: your ballot for unit ${v.unit.label} is in`, body: `Your ballot in ${v.election.name} was received. Your choices are secret and aren't in this message. Your receipt code was shown on your screen.`,
+          text: `${name}: ballot for unit ${v.unit.label} received.`, related: v.election.id, reason: "An owner voted online: receipt to the owner" });
       } else if (v.proxyGiven) {
         await M.outbox.notify({ email: ct.email, phone: ct.phone, subject: `${name}: proxy for unit ${v.unit.label} recorded`, body: `Your proxy for ${v.election.name} was recorded. You can take it back until it's used.`,
           text: `${name}: proxy for unit ${v.unit.label} recorded.`, related: v.election.id, reason: "An owner gave a proxy online: notice to the owner" });
@@ -157,8 +201,22 @@ export function createApp({ settings: base, env = process.env, fetch, mockSeed, 
       if (method === "POST" && b === "workorders" && !c) return M.workorders.create(body);
       if (method === "POST" && b === "workorders" && d === "status") return M.workorders.setStatus(c, body.status, body.note);
       if (method === "POST" && b === "messages" && d === "status") return tables.update("ChatLeads", c, { status: clean(body.status, 20) });
-      if (method === "GET" && b === "checkin" && c) return M.checkin.state(c);
+      if (method === "GET" && b === "checkin" && !c) return { elections: await vote(s).linkedElections() };
+      if (method === "GET" && b === "checkin" && c) {
+        const inList = await vote(s).unitsIn(c);
+        if (inList) await M.checkin.reconcile(c, inList);
+        return { ...(await M.checkin.state(c)), linked: !!inList };
+      }
       if (method === "POST" && b === "checkin") return M.checkin.mark(body);
+      if (method === "GET" && b === "county" && !c) return M.county.state();
+      if (method === "POST" && b === "county" && c === "sync") {
+        const dryRun = !!body.dry_run;
+        if (!dryRun && !s.county.enabled && !s.county.demo) throw new HttpError(409, "County records sync is off for this community. Nova Frame Realty turns it on in the settings file.");
+        const which = body.county ? [clean(body.county, 10)].filter((x) => ["collin", "dallas"].includes(x)) : undefined;
+        if (body.county && !which.length) throw new HttpError(400, "county must be collin or dallas.", { field: "county" });
+        return M.county.sync({ counties: which, dryRun, by: "staff" });
+      }
+      if (method === "POST" && b === "county" && c === "changes" && d) return M.county.review(d, body, clean(body.reviewer || "staff", 80));
       if (method === "POST" && b === "setup") { await tables.setup(); return { ok: true }; }
       if (method === "POST" && b === "reset-demo") {
         if (!demoMode || !tables.adapter.reset) throw new HttpError(404, "Not found");

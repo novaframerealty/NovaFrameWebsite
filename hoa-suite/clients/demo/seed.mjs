@@ -31,7 +31,12 @@ export function demoRows() {
     { id: "elec-1", name: "Old Spark Electric (inactive)", trade: "electrical", email: "old@example.com", phone: "214-555-0184", active: false },
   ];
   const Documents = DEMO_DOCUMENTS.map((d) => ({ ...d, file_ref: "", file_name: "", added_at: "2026-12-23T00:00:00.000Z", added_by: "Nova Frame Realty demo" }));
-  return { Owners, Contacts, Vendors, Documents };
+  // Two made-up addresses, one in each county, for the County records tab (demo county data, also made up).
+  const Properties = [
+    { id: "north", name: "North building (demo)", county: "collin", street_number: "100", street_name: "Example Street", city: "Sample City", zip: "75000", unit_prefix: "", paused: false, notes: "Made up" },
+    { id: "south", name: "South building (demo)", county: "dallas", street_number: "200", street_name: "Example Street", city: "Sample City", zip: "75000", unit_prefix: "", paused: false, notes: "Made up" },
+  ];
+  return { Owners, Contacts, Vendors, Documents, Properties };
 }
 
 // Mock adapter seed: every tab with its header row, plus the demo rows.

@@ -23,15 +23,21 @@ export const DEFAULTS = {
     petsPerUnit: 2, dogMaxLb: 50, restrictedBreeds: [], vehiclesPerUnit: 2, visitorParkingHours: 48,
     leasingNoticeDays: 15, maxAdults: 10, maxChildren: 10, rulesConfirmed: false,
   },
-  election: { quorumBasis: "share", quorumPct: 50, noticeDays: 30, proxiesAllowed: true, onlineVoting: false },
+  election: { quorumBasis: "share", quorumPct: 50, noticeDays: 30, proxiesAllowed: true, onlineVoting: false, managerAlerts: "each" },
   requests: {
     categories: ["maintenance", "move_in_out", "parking_vehicle", "general"],
     emergencyWords: ["fire", "smoke", "gas", "flood", "sparking", "carbon monoxide"],
     urgentWords: ["leak", "water", "no heat", "no ac", "broken lock", "sewage", "power out"],
   },
   chatbot: { name: "Ask the HOA", greeting: "Hi! I can answer questions and help you send a request.", faq: [], ai: { enabled: false, model: "claude-haiku-5-5" } },
-  notifications: { mode: "outbox", from: "", incidentRecipients: [], workOrderCc: [] },
+  notifications: { mode: "outbox", from: "", incidentRecipients: [], electionRecipients: [], workOrderCc: [] },
   vote: { samples: false, demoElection: false },
+  // County appraisal records (Collin CAD, Dallas CAD). Off until Nova Frame Realty turns it on for a client.
+  county: {
+    enabled: false, demo: false, alertRecipients: [],
+    collin: { domain: "data.texas.gov", ownersDataset: "ahis-pci3", valuesDataset: "nne4-8riu" },
+    dallas: { fileUrl: "", columns: {}, weekday: 1 },
+  },
   demo: null,
   credit: { text: "Website by Nova Frame Realty", url: "https://novaframerealty.com" },
   portfolio: { show: false },
@@ -57,9 +63,12 @@ export function validateSettings(s) {
   if (s.data.adapter === "google" && !s.data.google.spreadsheetId) errors.push("data.google.spreadsheetId is required for the google adapter");
   if (s.data.adapter === "microsoft" && (!s.data.microsoft.driveId || !s.data.microsoft.itemId)) errors.push("data.microsoft.driveId and itemId are required for the microsoft adapter");
   if (!["share", "units"].includes(s.election.quorumBasis)) errors.push("election.quorumBasis must be share or units");
+  if (!["each", "off"].includes(s.election.managerAlerts)) errors.push("election.managerAlerts must be each or off");
   if (!(s.election.quorumPct > 0 && s.election.quorumPct <= 100)) errors.push("election.quorumPct must be between 1 and 100");
   for (const k of ["petsPerUnit", "dogMaxLb", "vehiclesPerUnit", "visitorParkingHours"]) if (!(Number(s.rules[k]) >= 0)) errors.push(`rules.${k} must be a number`);
   if (s.domain && !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(s.domain)) errors.push("domain must be like requests.example.com");
+  for (const [k, v] of Object.entries((s.county && s.county.collin) || {})) if (/Dataset$/.test(k) && v && !/^[a-z0-9]{4}-[a-z0-9]{4}$/.test(v)) errors.push(`county.collin.${k} must be a dataset id like ahis-pci3`);
+  if (s.county && s.county.dallas && s.county.dallas.fileUrl && !/^https:\/\/(www\.)?dallascad\.org\//i.test(s.county.dallas.fileUrl)) errors.push("county.dallas.fileUrl must be a dallascad.org address");
   return errors;
 }
 
@@ -92,6 +101,7 @@ const TAB_MAP = {
   proxies_allowed: ["election.proxiesAllowed", "b"],
   online_voting: ["election.onlineVoting", "b"],
   incident_recipients: ["notifications.incidentRecipients", "list"],
+  election_recipients: ["notifications.electionRecipients", "list"],
 };
 
 export function applySettingsTab(settings, rows) {

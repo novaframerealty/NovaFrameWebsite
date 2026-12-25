@@ -91,7 +91,7 @@ export function electionFromRoster({ id, name, community, owners, contacts = [],
     id, name, community, status, opensAt: "", closesAt: "", meetingAt,
     noticeDays: election.noticeDays ?? 30, onlineVoting: !!election.onlineVoting,
     weighted: (election.quorumBasis || "share") === "share", quorumPct: election.quorumPct ?? 50, quorumBasis: election.quorumBasis || "share",
-    hideResultsUntilClosed: true, allowProxies: election.proxiesAllowed !== false, sample,
+    hideResultsUntilClosed: true, allowProxies: election.proxiesAllowed !== false, sample, roster: true,
     questions: questions || [
       { id: "q1", type: "choose", title: "Board of Directors", description: "Voted at the meeting. Proxies count toward quorum.", maxChoices: 2, allowWriteIn: false,
         options: [{ id: "o1", label: "Candidate A (sample)" }, { id: "o2", label: "Candidate B (sample)" }, { id: "o3", label: "Candidate C (sample)" }] },
@@ -166,7 +166,11 @@ function sampleElections() {
 }
 
 // ---------- api ----------
-export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256hex, autoSeed = true, extraSamples = null } = {}) {
+export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256hex, autoSeed = true, extraSamples = null, onEvent = null, deliver = null, sendMode = null } = {}) {
+  // onEvent({ type, election, unit, via, ... }): told about every ballot and proxy, never the choices.
+  // deliver({ kind, channel, to, subject, body, token, ... }) -> "sent" | "test" | "queued" | "failed": sends one message.
+  // sendMode(): "live" or "test", shown to the manager.
+  let seeding = false;
   RB = randomBytes; SHA = sha256hex;
   // entries(prefix) -> [{k, v}] in one read where the store supports it
   const entries = store.entries
@@ -306,15 +310,59 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
     return clean;
   }
 
-  async function castFor(e, unit, answers, via, byLabel) {
-    const marker = { at: now(), via, ...(byLabel ? { by: byLabel } : {}) };
+  async function castFor(e, unit, answers, via, byLabel, extra = {}) {
+    const marker = { at: now(), via, ...(byLabel ? { by: byLabel } : {}), ...extra };
     const ok = await store.put(`e/${e.id}/voted/${unit.id}`, marker, { onlyIfNew: true });
     if (!ok) return null;
     const receipt = rand(4) + "-" + rand(4) + "-" + rand(4);
     await store.put(`e/${e.id}/ballot/${receipt}`, { answers, weight: e.weighted ? unit.share : 1 });
-    const how = via === "online" ? "voted online" : via === "paper" ? "paper ballot entered by the manager" : `voted by proxy (held by ${byLabel})`;
+    const how = via === "online" ? "voted online" + (extra.channel ? ` (${extra.channel})` : "") : via === "paper" ? "paper ballot entered by the manager" : `voted by proxy (held by ${byLabel})`;
     await audit(e.id, "ballot", `Unit ${unit.label}: ${how}`, { unit: unit.label });
+    await emit(e, unit, { type: "ballot", via, channel: extra.channel || "", by: byLabel || "", at: marker.at });
     return receipt;
+  }
+
+  // Tells the host app (manager email, check-in board). A problem there never blocks a vote or proxy.
+  async function emit(e, unit, ev) {
+    if (!onEvent || seeding) return;
+    try {
+      const { summary } = await participation(e);
+      await onEvent({ ...ev, unit: unit.label, summary, election: { id: e.id, name: e.name, community: e.community, linked: isLinked(e) } });
+    } catch (err) { console.error("onEvent", err); }
+  }
+  // Elections built from the owner roster, or created by the manager, feed the check-in board. Other samples don't.
+  const isLinked = (e) => !!e.roster || !e.sample;
+
+  async function sendOne(kind, m, note = "") {
+    if (!deliver) return undefined;
+    try { return (await deliver({ ...m, kind, note })) || "test"; } catch (err) { console.error("deliver", err); return "failed"; }
+  }
+  // A single message that goes out right away, like a receipt.
+  async function queueOne(e, kind, m) {
+    const status = await sendOne(kind, m);
+    await store.put(outboxKey(e.id), { at: now(), kind, messages: [{ id: rand(6), ...m, ...(status ? { status } : {}) }] });
+  }
+
+  // One ballot for the unit, plus the same choices for any proxies it holds and ticked.
+  async function castAll(e, unit, body, extra = {}) {
+    if (e.status !== "open") fail(409, e.status === "closed" ? "Voting has closed." : "Voting hasn't opened yet.");
+    if (e.onlineVoting === false) fail(409, "This election takes proxies online. Voting happens at the meeting.");
+    const answers = validateAnswers(e, body.answers);
+    const view = await voterView(e, unit);
+    if (view.voted) fail(409, "A ballot was already cast for this unit.");
+    if (view.proxyGiven) fail(409, "This unit gave a proxy. Take the proxy back first if you want to vote yourself.");
+    const receipts = [];
+    const r = await castFor(e, unit, answers, "online", null, extra);
+    if (!r) fail(409, "A ballot was already cast for this unit.");
+    receipts.push({ unit: unit.label, receipt: r });
+    for (const uid of Array.isArray(body.alsoFor) ? body.alsoFor : []) {
+      const h = view.proxiesHeld.find((x) => x.id === uid);
+      if (!h) continue;
+      const pu = e.units.find((x) => x.id === uid);
+      const pr = await castFor(e, pu, answers, "proxy", "unit " + unit.label);
+      if (pr) receipts.push({ unit: pu.label, receipt: pr });
+    }
+    return receipts;
   }
 
   async function lookup(code) {
@@ -377,6 +425,7 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
     if (!ok) fail(409, "A proxy was already received for this unit. Only one proxy counts per unit.");
     const holder = p.holderType === "board" ? "the board secretary" : p.holderType === "unit" ? p.holderName.replace("Owner of ", "") : p.holderName;
     await audit(e.id, "proxy", `Unit ${unit.label} gave a proxy to ${holder} (${via})`, { unit: unit.label });
+    await emit(e, unit, { type: "proxy", via, holderType: p.holderType, holderName: p.holderName, signedName: extra.signedName || "", receipt, at: rec.at });
     return rec;
   }
 
@@ -415,6 +464,10 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
   }
 
   async function seed() {
+    seeding = true;
+    try { return await seedAll(); } finally { seeding = false; }
+  }
+  async function seedAll() {
     for (const id of ((await store.get("elections/index")) || [])) await wipeElection(id);
     await store.put("elections/index", []);
     const els = [...(extraSamples ? await extraSamples() : []), ...sampleElections()];
@@ -473,23 +526,7 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
       const { e, unit } = await lookup(body.code);
       if (method === "POST" && b === "lookup") return voterView(e, unit);
       if (method === "POST" && b === "cast") {
-        if (e.status !== "open") fail(409, e.status === "closed" ? "Voting has closed." : "Voting hasn't opened yet.");
-        if (e.onlineVoting === false) fail(409, "This election takes proxies online. Voting happens at the meeting.");
-        const answers = validateAnswers(e, body.answers);
-        const view = await voterView(e, unit);
-        if (view.voted) fail(409, "A ballot was already cast for this unit.");
-        if (view.proxyGiven) fail(409, "This unit gave a proxy. Take the proxy back first if you want to vote yourself.");
-        const receipts = [];
-        const r = await castFor(e, unit, answers, "online");
-        if (!r) fail(409, "A ballot was already cast for this unit.");
-        receipts.push({ unit: unit.label, receipt: r });
-        for (const uid of Array.isArray(body.alsoFor) ? body.alsoFor : []) {
-          const h = view.proxiesHeld.find((x) => x.id === uid);
-          if (!h) continue;
-          const pu = e.units.find((x) => x.id === uid);
-          const pr = await castFor(e, pu, answers, "proxy", "unit " + unit.label);
-          if (pr) receipts.push({ unit: pu.label, receipt: pr });
-        }
+        const receipts = await castAll(e, unit, body, { channel: "voting code" });
         return { ok: true, receipts };
       }
       if (method === "POST" && b === "proxy") {
@@ -503,6 +540,7 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
         if (view.voted) fail(409, "The proxy was already used, so it can't be taken back.");
         await store.del(`e/${e.id}/proxy/${unit.id}`);
         await audit(e.id, "proxy", `Unit ${unit.label} took back its proxy`);
+        await emit(e, unit, { type: "proxy_revoked", via: "voting code", at: now() });
         return voterView(e, unit);
       }
     }
@@ -531,25 +569,34 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
         const view = await voterView(e, unit);
         return { kind: "notice", channel: m.channel, shown: m.channel === "sms" ? maskPhone(m.to) : maskEmail(m.to), expired, used: !!used, exp: m.exp, view };
       }
-      if (b === "proxy") {
+      if (b === "proxy" || b === "cast") {
         if (expired) fail(409, "This link has expired. Ask the manager for a new one.");
-        if (used) fail(409, "This link was already used to send a proxy.");
+        if (used) fail(409, "This link was already used.");
         const sig = String(body.signature || "").trim().slice(0, 80);
         if (!body.confirmOwner) fail(400, `Confirm that you own unit ${unit.label} or are authorized to act for its owner.`);
-        if (sig.length < 2) fail(400, "Type your full name to sign the proxy.");
-        const rec = await giveProxy(e, unit, parseHolder(e, unit, body), m.channel === "sms" ? "text link" : "email link", {
-          signedName: sig, linkId: m.id, sentTo: m.channel === "sms" ? maskPhone(m.to) : maskEmail(m.to),
-        });
-        await store.put(`e/${e.id}/linkuse/${m.id}`, { at: now() }, { onlyIfNew: true });
-        const to = c.email && c.emailVerifiedAt ? c.email : "";
-        if (to) {
-          await store.put(outboxKey(e.id), { at: now(), kind: "receipt", messages: [{
-            id: rand(6), unit: unit.id, label: unit.label, channel: "email", to,
-            subject: `${e.community}: we received your proxy for unit ${unit.label}`,
-            body: `Your proxy for unit ${unit.label} was received on ${new Date(rec.at).toUTCString()}. Proxy holder: ${rec.holderName}. Receipt ${rec.receipt}. If you didn't send this, contact your manager right away.`,
-          }] });
+        if (sig.length < 2) fail(400, `Type your full name to sign the ${b === "cast" ? "ballot" : "proxy"}.`);
+        const from = m.channel === "sms" ? "text link" : "email link";
+        const sentTo = m.channel === "sms" ? maskPhone(m.to) : maskEmail(m.to);
+        // The confirmation goes to the owner's verified email, or back to the number that got the link.
+        const to = c.email && c.emailVerifiedAt ? { channel: "email", to: c.email } : { channel: m.channel, to: m.to };
+        const confirm = (subject, text, sms) => queueOne(e, "receipt", { unit: unit.id, label: unit.label, ...to, subject: to.channel === "email" ? subject : "", body: to.channel === "email" ? text : sms });
+        const shownTo = to.channel === "email" ? maskEmail(to.to) : maskPhone(to.to);
+        if (b === "cast") {
+          const receipts = await castAll(e, unit, body, { channel: from, signedName: sig, sentTo });
+          await store.put(`e/${e.id}/linkuse/${m.id}`, { at: now() }, { onlyIfNew: true });
+          // The receipt code stays on the owner's screen: sending it would let someone match a unit to its ballot.
+          await confirm(`${e.community}: we received your ballot for unit ${unit.label}`,
+            `Your ballot for unit ${unit.label} in ${e.name} was received. Your choices are secret and aren't in this message. If you didn't send this, contact your manager right away.`,
+            `${e.community}: ballot for unit ${unit.label} received. If this wasn't you, contact your manager.`);
+          return { ok: true, receipts, confirmedTo: shownTo };
         }
-        return { ok: true, receipt: rec.receipt, holderName: rec.holderName, at: rec.at, emailedTo: to ? maskEmail(to) : null };
+        const rec = await giveProxy(e, unit, parseHolder(e, unit, body), from, { signedName: sig, linkId: m.id, sentTo });
+        await store.put(`e/${e.id}/linkuse/${m.id}`, { at: now() }, { onlyIfNew: true });
+        await confirm(`${e.community}: we received your proxy for unit ${unit.label}`,
+          `Your proxy for unit ${unit.label} was received on ${new Date(rec.at).toLocaleString("en-US", { timeZone: "America/Chicago", dateStyle: "medium", timeStyle: "short" })} Central time. Proxy holder: ${rec.holderName}. Receipt ${rec.receipt}. If you didn't send this, contact your manager right away.`,
+          `${e.community}: proxy for unit ${unit.label} received. Holder: ${rec.holderName}. Receipt ${rec.receipt}.`);
+        const emailedTo = shownTo;
+        return { ok: true, receipt: rec.receipt, holderName: rec.holderName, at: rec.at, emailedTo };
       }
     }
 
@@ -567,7 +614,8 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
       if (method === "POST" && b === "login") return { ok: true };
       if (method === "POST" && b === "reset") return { ok: true, elections: await seed() };
       if (method === "GET" && b === "elections" && !c) {
-        const idx = (await store.get("elections/index")) || [];
+        let idx = (await store.get("elections/index")) || [];
+        if (!idx.length && autoSeed) { await seed(); idx = (await store.get("elections/index")) || []; }
         const out = [];
         for (const id of idx) {
           const e = await store.get(`e/${id}/config`); if (!e) continue;
@@ -605,11 +653,12 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
           const contacts = await contactsOf(e);
           const showTally = e.status === "closed" || !e.hideResultsUntilClosed;
           return {
-            election: { ...e, units: undefined },
+            election: { ...e, units: undefined, linked: isLinked(e) },
+            sendMode: sendMode ? sendMode() : "none",
             units: e.units.map((u) => ({
               id: u.id, label: u.label, owner: u.owner, email: u.email, share: u.share, code: u.code,
               status: voted[u.id] ? (voted[u.id].via === "proxy" ? "proxyvote" : "voted") : proxies[u.id] ? "proxy" : "none",
-              via: voted[u.id] ? voted[u.id].via : null, at: (voted[u.id] || proxies[u.id] || {}).at || null,
+              via: voted[u.id] ? voted[u.id].via : null, channel: voted[u.id] ? voted[u.id].channel || "" : "", at: (voted[u.id] || proxies[u.id] || {}).at || null,
               proxyHolder: proxies[u.id] ? proxies[u.id].holderName : null,
               contact: { ...contacts[u.id], phoneShown: showPhone(contacts[u.id].phone) },
               proxy: proxies[u.id] ? { ...proxies[u.id], checks: {
@@ -656,7 +705,7 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
           }
           if (!messages.length) fail(409, "Every saved email and phone is already verified.");
           await saveBatches(e, "verify", messages);
-          await audit(e.id, "contact", `Verification requests queued: ${messages.length} (test outbox, nothing sent)`);
+          await audit(e.id, "contact", `Verification requests queued: ${messages.length}`);
           return { ok: true, count: messages.length };
         }
         if (method === "POST" && action === "send-notice") {
@@ -672,6 +721,7 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
           const contacts = await contactsOf(e);
           const { voted, proxies } = await participation(e);
           const when = new Date(mt).toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+          const does = e.onlineVoting === false ? "give a proxy" : e.allowProxies ? "vote or give a proxy" : "vote";
           const messages = [], skipped = [];
           for (const u of e.units) {
             if (voted[u.id] || proxies[u.id]) continue;
@@ -684,8 +734,8 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
               messages.push({ id, unit: u.id, label: u.label, channel: ch, to: c[field], exp: meetingAt,
                 subject: ch === "email" ? `Notice of ${e.community} annual meeting, ${when}` : "",
                 body: ch === "email"
-                  ? `The annual meeting of ${e.community} owners is ${when} Central time. If you can't attend, you can give a proxy online so your unit counts toward quorum. Your private link for unit ${u.label} is below. It works until the meeting starts.`
-                  : `${e.community} meeting ${when} CT. Give your unit ${u.label} proxy online: tap your private link. Reply STOP to opt out.` });
+                  ? `The annual meeting of ${e.community} owners is ${when} Central time. If you can't attend, you can ${does} online so your unit counts toward quorum. Your private link for unit ${u.label} is below. It works once, until the meeting starts.`
+                  : `${e.community} meeting ${when} CT. ${does[0].toUpperCase() + does.slice(1)} online for unit ${u.label}: tap your private link. Reply STOP to opt out.` });
               sent = true;
             }
             if (!sent) skipped.push(u.label);
@@ -694,12 +744,33 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
           e.noticeSentAt = now();
           await store.put(`e/${e.id}/config`, e);
           await saveBatches(e, "notice", messages, { meetingAt: e.meetingAt, channels, note: String(body.message || "").slice(0, 600), first: { skipped } });
-          await audit(e.id, "notice", `Meeting notice queued for ${messages.length} messages, ${days} days before the meeting (test outbox, nothing sent). ${skipped.length} units need a printed notice.`);
+          await audit(e.id, "notice", `Meeting notice queued for ${messages.length} messages, ${days} days before the meeting. ${skipped.length} units need a printed notice.`);
           return { ok: true, count: messages.length, skipped, days };
+        }
+        // Sends the next few queued messages. The manager page calls this until nothing is left, so a big
+        // community never runs into a server time limit. Each message is sent once.
+        if (method === "POST" && action === "deliver") {
+          if (!deliver) return { done: 0, remaining: 0, mode: "none" };
+          const limit = Math.max(1, Math.min(25, parseInt(body.limit) || 10));
+          let done = 0, remaining = 0; const counts = {};
+          for (const { k, v } of (await entries(`e/${e.id}/outbox/`)).sort((x, y) => (x.k < y.k ? -1 : 1))) {
+            if (!v || !["notice", "verify"].includes(v.kind)) continue;
+            let touched = false;
+            for (const m of v.messages) {
+              if (m.status) continue;
+              if (done >= limit) { remaining++; continue; }
+              m.status = await sendOne(v.kind, m, v.note || "");
+              counts[m.status] = (counts[m.status] || 0) + 1; done++; touched = true;
+            }
+            if (touched) await store.put(k, v);
+          }
+          return { done, remaining, counts, mode: sendMode ? sendMode() : "none" };
         }
         if (method === "GET" && action === "outbox") {
           const rows = (await entries(`e/${e.id}/outbox/`)).filter((r) => r.v).sort((x, y) => (x.k < y.k ? 1 : -1));
-          return { batches: rows.map((r) => ({ id: r.k.split("/").pop(), ...r.v })) };
+          // Once messages really go out, only the owner has the private link. The manager can't open it as them.
+          const live = sendMode && sendMode() === "live";
+          return { batches: rows.map((r) => ({ id: r.k.split("/").pop(), ...r.v, messages: live ? r.v.messages.map(({ token, ...m }) => m) : r.v.messages })) };
         }
         if (method === "POST" && action === "reject-proxy") {
           const unit = e.units.find((u) => u.id === body.unit) || fail(400, "Pick a unit.");
@@ -708,6 +779,7 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
           if (!(await store.get(`e/${e.id}/proxy/${unit.id}`))) fail(404, "No proxy on file for that unit.");
           await store.del(`e/${e.id}/proxy/${unit.id}`);
           await audit(e.id, "proxy", `Unit ${unit.label}: proxy rejected by the manager. Reason: ${reason}`);
+          await emit(e, unit, { type: "proxy_rejected", via: "manager", at: now() });
           return { ok: true };
         }
         if (method === "GET" && action === "audit") {
@@ -752,6 +824,22 @@ export function createApi(store, { adminPin = DEFAULT_PIN, randomBytes, sha256he
   }
 
   return {
+    // For the check-in board: elections that feed it, and which units are in (never the choices).
+    async linkedElections() {
+      let idx = (await store.get("elections/index")) || [];
+      if (!idx.length && autoSeed) { await seed(); idx = (await store.get("elections/index")) || []; }
+      const out = [];
+      for (const id of idx) { const e = await store.get(`e/${id}/config`); if (e && isLinked(e)) out.push({ id, name: e.name, status: e.status }); }
+      return out;
+    },
+    async unitsIn(id) {
+      const e = await store.get(`e/${id}/config`);
+      if (!e || !isLinked(e)) return null;
+      const { voted, proxies } = await participation(e);
+      return e.units.filter((u) => voted[u.id] || proxies[u.id]).map((u) => voted[u.id]
+        ? { unit: u.label, as: "ballot", method: voted[u.id].via === "paper" ? "paper" : "online", at: voted[u.id].at }
+        : { unit: u.label, as: "proxy", via: proxies[u.id].via === "paper" ? "paper" : "online", at: proxies[u.id].at, holder_type: proxies[u.id].holderType, holder_name: proxies[u.id].holderName });
+    },
     async handle(method, path, body, headers) {
       try { return { status: 200, json: await handle(method, path, body, headers) }; }
       catch (err) {

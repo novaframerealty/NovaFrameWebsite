@@ -27,6 +27,7 @@ function getApp() {
     TEST_CONTACT_EMAIL: p.TEST_CONTACT_EMAIL || "", TEST_CONTACT_PHONE: p.TEST_CONTACT_PHONE || "", SEND_DAILY_LIMIT: p.SEND_DAILY_LIMIT || "30",
     RESEND_API_KEY: p.RESEND_API_KEY || "", EMAIL_FROM: p.EMAIL_FROM || "", EMAIL_REPLY_TO: p.EMAIL_REPLY_TO || "", RESEND_WEBHOOK_SECRET: p.RESEND_WEBHOOK_SECRET || "",
     TWILIO_ACCOUNT_SID: p.TWILIO_ACCOUNT_SID || "", TWILIO_AUTH_TOKEN: p.TWILIO_AUTH_TOKEN || "", TWILIO_FROM: p.TWILIO_FROM || "",
+    PUBLIC_URL: p.PUBLIC_URL || "",
   };
   app = createApp({ settings, env, blobStore: data, voteStore, mockSeed: demoSeed() });
   return app;
