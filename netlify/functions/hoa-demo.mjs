@@ -7,17 +7,49 @@ import { demoSeed } from "../../hoa-suite/clients/demo/seed.mjs";
 import { readRequest, toResponse } from "../../hoa-suite/lib/http.mjs";
 
 let app = null;
+let voteStore = null;
+
+// NovaBallot makes a few hundred small reads and writes when it first creates the sample elections.
+// One at a time that can pass Netlify's 10-second limit, so during a request reads are remembered and
+// writes are held, then all written together at the end of the request. A write that must be the first
+// (one ballot per home) still checks the store first.
+function bufferedStore(votes) {
+  let cache = new Map(), pending = new Map(), gone = new Set();
+  const s = {
+    begin() { cache = new Map(); pending = new Map(); gone = new Set(); },
+    async get(k) {
+      if (pending.has(k)) return pending.get(k).v;
+      if (gone.has(k)) return null;
+      if (!cache.has(k)) cache.set(k, await votes.get(k, { type: "json" }));
+      return cache.get(k);
+    },
+    async put(k, v, o = {}) {
+      if (o.onlyIfNew && (await s.get(k)) != null) return false;
+      pending.set(k, { v, onlyIfNew: !!o.onlyIfNew }); gone.delete(k);
+      return true;
+    },
+    async del(k) { pending.delete(k); gone.add(k); },
+    async list(prefix) {
+      const { blobs } = await votes.list({ prefix });
+      const keys = new Set(blobs.map((b) => b.key));
+      for (const k of pending.keys()) if (k.startsWith(prefix)) keys.add(k);
+      for (const k of gone) keys.delete(k);
+      return [...keys];
+    },
+    async flush() {
+      const jobs = [...[...gone].map((k) => () => votes.delete(k)), ...[...pending].map(([k, p]) => () => votes.setJSON(k, p.v, p.onlyIfNew ? { onlyIfNew: true } : {}))];
+      for (let i = 0; i < jobs.length; i += 25) await Promise.all(jobs.slice(i, i + 25).map((j) => j()));
+      s.begin();
+    },
+  };
+  return s;
+}
 function getApp() {
   if (app) return app;
   const settings = settingsFrom(demoSettings);
   const data = getStore({ name: "hoa-demo-data", consistency: "strong" });
   const votes = getStore({ name: "hoa-demo-votes", consistency: "strong" });
-  const voteStore = {
-    get: (k) => votes.get(k, { type: "json" }),
-    async put(k, v, o = {}) { const r = await votes.setJSON(k, v, o.onlyIfNew ? { onlyIfNew: true } : {}); return o.onlyIfNew ? !!r.modified : true; },
-    del: (k) => votes.delete(k),
-    async list(prefix) { const { blobs } = await votes.list({ prefix }); return blobs.map((b) => b.key); },
-  };
+  voteStore = bufferedStore(votes);
   // The demo never uses a client's data file. It sends real texts and emails only when SEND_MODE=live is set
   // in Netlify, and then only to the test contact (TEST_CONTACT_EMAIL, TEST_CONTACT_PHONE), at most SEND_DAILY_LIMIT a day.
   const p = process.env;
@@ -35,8 +67,11 @@ function getApp() {
 
 export default async (req) => {
   const a = getApp();
+  voteStore.begin();
   const r = await readRequest(req, { publicUrl: process.env.PUBLIC_URL });
-  return toResponse(await a.handle(r.method, r.path, r.body, r.headers, r.raw), fileHeaders);
+  const out = await a.handle(r.method, r.path, r.body, r.headers, r.raw);
+  await voteStore.flush();
+  return toResponse(out, fileHeaders);
 };
 
 export const config = { path: "/demo/api/*" };
