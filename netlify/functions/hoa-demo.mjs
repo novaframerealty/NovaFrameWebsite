@@ -26,7 +26,9 @@ function bufferedStore(votes) {
     async put(k, v, o = {}) {
       if (o.onlyIfNew) {
         // Written at once, so two ballots for one home arriving together can't both count.
-        if (pending.has(k) || (cache.has(k) && cache.get(k) != null)) return false;
+        if (pending.has(k)) return false;
+        if (gone.has(k)) { await votes.delete(k); gone.delete(k); cache.set(k, null); }
+        else if (cache.has(k) && cache.get(k) != null) return false;
         const r = await votes.setJSON(k, v, { onlyIfNew: true });
         if (r && r.modified) { cache.set(k, v); gone.delete(k); return true; }
         return false;
